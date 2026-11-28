@@ -85,6 +85,60 @@ def test_nvml_entry_for_other_device_is_not_attached():
     assert "mem_bus_width_bits" not in collect(probe=other_nvml)[0].raw_ids
 
 
+def test_probe_with_zero_subsys_id_still_matches_by_vendor_and_device():
+    def zero_subsys():
+        d, n = probe_data()
+        d[0]["subsys_id"] = 0
+        n[0]["pci_subsystem_id"] = 0
+        return d, n
+
+    r = collect(probe=zero_subsys)[0]
+    assert r.source == "wmi:Win32_PnPEntity+dxgi+nvml"
+    assert r.raw_ids["vram_dedicated_bytes"] == "8413773824"
+    assert r.raw_ids["mem_bus_width_bits"] == "256"
+
+
+def test_query_nvml_tolerates_missing_optional_symbols():
+    import ctypes
+
+    from fakehw.collectors import _gpu_io
+
+    class OldNvml:
+        def __init__(self):
+            self.shutdown_called = False
+
+        def nvmlInit(self):  # older v1 fallback
+            return 0
+
+        def nvmlShutdown(self):
+            self.shutdown_called = True
+            return 0
+
+        def nvmlDeviceGetCount(self, out):
+            out._obj.value = 1
+            return 0
+
+        def nvmlDeviceGetHandleByIndex(self, idx, out):
+            out._obj.value = 0x1234
+            return 0
+
+        def nvmlDeviceGetName(self, _h, buf, _size):
+            buf.value = b"Old GPU"
+            return 0
+
+        def nvmlDeviceGetPciInfo_v2(self, _h, buf):
+            raw = bytearray(256)
+            raw[28:32] = (0x2486_10DE).to_bytes(4, "little")
+            raw[32:36] = (0x0000_0000).to_bytes(4, "little")
+            ctypes.memmove(buf, bytes(raw), 256)
+            return 0
+
+    lib = OldNvml()
+    devs = _gpu_io._query_nvml(lib)
+    assert lib.shutdown_called is True
+    assert devs == [{"name": "Old GPU", "pci_device_id": 0x2486_10DE, "pci_subsystem_id": 0}]
+
+
 def test_two_identical_gpus_consume_probe_entries_in_order():
     entries = copy.deepcopy(pnp())
     gpu = next(e for e in entries if "VEN_10DE&DEV_2486" in e["DeviceID"])

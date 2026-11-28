@@ -171,3 +171,13 @@ def test_module_exposes_no_hardcoded_cpu_tables():
     # iteration-3 guard: no invented signature tables in the collector
     src = Path(cpu_mod.__file__).read_text(encoding="utf-8")
     assert "i5-11400" not in src
+
+
+def test_cpuid_rejects_32bit_python_on_x64_windows(monkeypatch):
+    from fakehw.collectors import _cpuid
+
+    monkeypatch.setattr(_cpuid.sys, "platform", "win32")
+    monkeypatch.setattr(_cpuid.platform, "machine", lambda: "AMD64")
+    monkeypatch.setattr(_cpuid.ctypes, "sizeof", lambda _t: 4)
+    with pytest.raises(CpuidUnavailable, match="64-bit"):
+        _cpuid._build()

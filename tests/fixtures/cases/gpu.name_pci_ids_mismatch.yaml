@@ -29,6 +29,51 @@ cases:
       raw_ids: {vendor_id: "10DE", device_id: "2486"}
       strings: {dxgi_description: "NVIDIA GeForce RTX 3060 Ti LHR"}
       collected_at: "2024-01-01T00:00:00Z"
+  - name: genuine RTX 3060 Ti LHR - pci.ids includes Lite Hash Rate suffix
+    kind: negative
+    expect: not_fired
+    device:
+      class: gpu
+      source: fixture
+      raw_ids: {vendor_id: "10DE", device_id: "2489"}
+      strings: {dxgi_description: "NVIDIA GeForce RTX 3060 Ti"}
+      collected_at: "2024-01-01T00:00:00Z"
+  - name: genuine Intel Iris(R) Xe Graphics with trademark markers
+    kind: negative
+    expect: not_fired
+    device:
+      class: gpu
+      source: fixture
+      raw_ids: {vendor_id: "8086", device_id: "9A49"}
+      strings: {dxgi_description: "Intel(R) Iris(R) Xe Graphics"}
+      collected_at: "2024-01-01T00:00:00Z"
+  - name: genuine AMD Radeon RX 6800 XT from slash-separated pci.ids list
+    kind: negative
+    expect: not_fired
+    device:
+      class: gpu
+      source: fixture
+      raw_ids: {vendor_id: "1002", device_id: "73BF"}
+      strings: {dxgi_description: "AMD Radeon RX 6800 XT"}
+      collected_at: "2024-01-01T00:00:00Z"
+  - name: spoofed RTX 3060 flashed as RTX 3060 Ti (tier qualifier mismatch)
+    kind: positive
+    expect: fired
+    device:
+      class: gpu
+      source: fixture
+      raw_ids: {vendor_id: "10DE", device_id: "2503"}
+      strings: {dxgi_description: "NVIDIA GeForce RTX 3060 Ti"}
+      collected_at: "2024-01-01T00:00:00Z"
+  - name: spoofed RTX 4070 flashed as RTX 4070 SUPER (tier qualifier mismatch)
+    kind: positive
+    expect: fired
+    device:
+      class: gpu
+      source: fixture
+      raw_ids: {vendor_id: "10DE", device_id: "2786"}
+      strings: {dxgi_description: "NVIDIA GeForce RTX 4070 SUPER"}
+      collected_at: "2024-01-01T00:00:00Z"
   - name: device ID not in pci.ids - no registered name to compare
     kind: unverified
     expect: unverified

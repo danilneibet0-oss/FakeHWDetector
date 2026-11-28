@@ -36,6 +36,22 @@ def test_build_script_bundles_every_data_directory():
         assert needle in text
 
 
+def test_pyproject_package_data_includes_all_kb_and_rule_files():
+    import fnmatch
+    import tomllib
+
+    cfg = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))
+    pkg_data = cfg["tool"]["setuptools"]["package-data"]
+    kb_patterns = pkg_data["fakehw.kb"]
+    for data_file in (ROOT / "fakehw" / "kb" / "data").iterdir():
+        rel = f"data/{data_file.name}"
+        assert any(fnmatch.fnmatch(rel, pat) for pat in kb_patterns), f"{rel} missing from pyproject.toml package-data"
+    rule_patterns = pkg_data["fakehw.rules"]
+    for rule_file in (ROOT / "fakehw" / "rules" / "rules").iterdir():
+        rel = f"rules/{rule_file.name}"
+        assert any(fnmatch.fnmatch(rel, pat) for pat in rule_patterns), f"{rel} missing from pyproject.toml package-data"
+
+
 def build_exe():
     sys.path.insert(0, str(ROOT / "tools"))
     import build_exe as module

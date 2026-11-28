@@ -41,7 +41,8 @@ pip install ".[ui]"        # the [ui] extra adds the graphical interface (PySide
 fakehw scan                # JSON report on stdout
 fakehw scan --format md -o report.md
 fakehw gui                 # graphical interface
-fakehw kb update           # refresh pci.ids / usb.ids (the only command that uses the network)
+fakehw update              # check GitHub / git for updates and install after confirmation
+fakehw kb update           # refresh pci.ids / usb.ids (explicit network command)
 fakehw selftest            # checks that the bundled data files load
 ```
 
@@ -98,7 +99,9 @@ every finding with the signals behind it. It is not a replacement: use those too
 
 ## Privacy
 
-Everything runs locally and offline. The network is used only by `fakehw kb update`, on your explicit command.
+Hardware scanning runs locally and offline. The network is used only for `fakehw kb update` and application
+update checks via GitHub/git (`fakehw update`, or the automatic startup check in the GUI, which always asks
+before installing and can be disabled in the window or via `fakehw config --auto-updates off`).
 Serial numbers are hashed (`sha256:...`) in reports unless you ask otherwise with `--include-serials`; do not share
 reports that contain real serial numbers.
 

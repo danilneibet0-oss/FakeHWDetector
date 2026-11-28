@@ -16,6 +16,7 @@ _CODE = bytes([
 ])
 
 _MEM_COMMIT_RESERVE = 0x3000
+_MEM_RELEASE = 0x8000
 _PAGE_READWRITE = 0x04
 _PAGE_EXECUTE_READ = 0x20
 
@@ -28,19 +29,26 @@ _fn = None
 
 
 def _build():
-    if sys.platform != "win32" or platform.machine().lower() not in ("amd64", "x86_64"):
-        raise CpuidUnavailable("raw CPUID is only implemented for x64 Windows")
+    if (
+        sys.platform != "win32"
+        or platform.machine().lower() not in ("amd64", "x86_64")
+        or ctypes.sizeof(ctypes.c_void_p) != 8
+    ):
+        raise CpuidUnavailable("raw CPUID is only implemented for 64-bit Python on x64 Windows")
     k32 = ctypes.WinDLL("kernel32", use_last_error=True)
     k32.VirtualAlloc.restype = ctypes.c_void_p
     k32.VirtualAlloc.argtypes = [ctypes.c_void_p, ctypes.c_size_t, ctypes.c_uint32, ctypes.c_uint32]
     k32.VirtualProtect.restype = ctypes.c_int
     k32.VirtualProtect.argtypes = [ctypes.c_void_p, ctypes.c_size_t, ctypes.c_uint32, ctypes.POINTER(ctypes.c_uint32)]
+    k32.VirtualFree.restype = ctypes.c_int
+    k32.VirtualFree.argtypes = [ctypes.c_void_p, ctypes.c_size_t, ctypes.c_uint32]
     ptr = k32.VirtualAlloc(None, len(_CODE), _MEM_COMMIT_RESERVE, _PAGE_READWRITE)
     if not ptr:
         raise CpuidUnavailable("VirtualAlloc failed")
     ctypes.memmove(ptr, _CODE, len(_CODE))
     old = ctypes.c_uint32()
     if not k32.VirtualProtect(ptr, len(_CODE), _PAGE_EXECUTE_READ, ctypes.byref(old)):
+        k32.VirtualFree(ptr, 0, _MEM_RELEASE)
         raise CpuidUnavailable("VirtualProtect failed")
     proto = ctypes.CFUNCTYPE(None, ctypes.c_uint32, ctypes.c_uint32, ctypes.POINTER(ctypes.c_uint32))
     return proto(ptr)

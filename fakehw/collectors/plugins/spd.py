@@ -8,6 +8,7 @@ This project does not ship or use such drivers, so no reader is bundled: the plu
 from typing import Callable
 
 from ...models.device import DeviceClass, DeviceRecord
+from .._placeholder import serial_shape
 from .._util import Clock, failure_record, hash_serial, utcnow
 from ..base import Collector
 
@@ -65,7 +66,7 @@ class SpdCollector(Collector):
             serial = p["serial"]
             records.append(DeviceRecord(
                 device_class=DeviceClass.RAM, source=SOURCE_NAME,
-                raw_ids={"manufacturer_code": p["manufacturer_code"]},
+                raw_ids={"manufacturer_code": p["manufacturer_code"], "serial_shape": serial_shape(serial)},
                 strings={"part_number": p["part_number"],
                          "serial": serial if self.include_serials else hash_serial(serial)},
                 collected_at=self.clock(),

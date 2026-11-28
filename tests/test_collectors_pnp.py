@@ -176,6 +176,18 @@ def test_usb_source_failure_reported():
     assert len(recs) == 1 and recs[0].errors
 
 
+def test_powershell_clean_stderr_extracts_error_past_clixml_progress():
+    from fakehw.collectors.powershell import clean_stderr
+
+    raw = (
+        '#< CLIXML\r\n<Objs Version="1.1.0.1"><Obj S="progress"><MS>'
+        + ("X" * 400)
+        + '</MS></Obj><S S="Error">Get-CimInstance : Access denied_x000D__x000A_</S></Objs>'
+    ).encode("utf-8")
+    cleaned = clean_stderr(raw)
+    assert "Access denied" in cleaned and "CLIXML" not in cleaned
+
+
 # ---- real-machine smoke (Windows only) ----
 
 @pytest.mark.skipif(__import__("sys").platform != "win32", reason="Windows only")

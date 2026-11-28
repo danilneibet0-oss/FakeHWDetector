@@ -91,6 +91,21 @@ def test_parse_ata_identify_lba48():
     assert io.parse_ata_identify(make_ata(sectors=5_000_000_000, lba48=True))["sectors"] == 5_000_000_000
 
 
+def test_ata_identify_request_layout_matches_windows_abi():
+    import ctypes
+
+    req = io.build_ata_identify_request()
+    expected_hdr = 48 if ctypes.sizeof(ctypes.c_void_p) == 8 else 40
+    expected_offset = 24 if ctypes.sizeof(ctypes.c_void_p) == 8 else 20
+    assert ctypes.sizeof(io._AtaPassThroughEx) == expected_hdr
+    assert io._AtaPassThroughEx.DataBufferOffset.offset == expected_offset
+    assert req.header.Length == expected_hdr
+    assert req.header.AtaFlags == 0x02
+    assert req.header.DataTransferLength == 512
+    assert req.header.DataBufferOffset == expected_hdr
+    assert req.header.CurrentTaskFile[6] == 0xEC
+
+
 # ---- collector on real fixtures ----
 
 def test_real_fixture_records():

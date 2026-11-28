@@ -40,14 +40,23 @@ def _ids(record: DeviceRecord) -> tuple[int, int, int | None, int | None]:
 
 
 def _take(candidates: list[dict], used: set[int], vendor: int, device: int, sub_v, sub_d, key) -> dict | None:
-    """First unused probe entry with the same IDs (identical cards consume entries in order)."""
+    """First unused probe entry with the same IDs: exact subsystem first, fallback when subsystem is missing/zero."""
+    has_sub = sub_v is not None and sub_d is not None and (sub_v, sub_d) != (0, 0)
+    if has_sub:
+        for i, c in enumerate(candidates):
+            if i in used:
+                continue
+            v, d, s = key(c)
+            if (v, d) == (vendor, device) and (s & 0xFFFF, s >> 16) == (sub_v, sub_d):
+                used.add(i)
+                return c
     for i, c in enumerate(candidates):
         if i in used:
             continue
         v, d, s = key(c)
         if (v, d) != (vendor, device):
             continue
-        if sub_v is not None and sub_d is not None and (s & 0xFFFF, s >> 16) != (sub_v, sub_d):
+        if has_sub and s != 0:
             continue
         used.add(i)
         return c

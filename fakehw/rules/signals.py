@@ -7,12 +7,20 @@ reports the rule as "could not verify" instead of guessing.
 import re
 from typing import Any
 
-from ..collectors._placeholder import is_placeholder_text, names_match
+from ..collectors._placeholder import is_placeholder_text
 from ..models.device import DeviceRecord
 
 _COUNTERFEIT = re.compile(r"\b(counterfeit|fake)\b", re.I)
 _INTEL = re.compile(r"\bIntel\b")
 _AMD = re.compile(r"\bAMD\b")
+_TRADEMARK = re.compile(r"\((?:r|tm|c)\)|[®™©]", re.I)
+_GPU_NOISE = re.compile(
+    r"\b(?:lite\s+hash\s+rate|lhr|laptop\s+gpu|mobile|max[\s-]?q|rev\.?\s*[a-z0-9]+|series)\b", re.I
+)
+_GPU_VENDOR_PREFIX = frozenset({"nvidia", "amd", "ati", "intel", "corporation", "corp"})
+_GPU_TIER_QUALIFIERS = frozenset({
+    "ti", "super", "xt", "xtx", "gre", "ultra", "pro", "se", "le", "gs", "gt", "gts", "gtx", "rtx", "rx",
+})
 
 
 def _hex(raw: dict[str, str], key: str) -> int | None:
@@ -180,8 +188,50 @@ def _gpu_signals(device: DeviceRecord, ctx) -> dict[str, Any]:
     return sig
 
 
+def _gpu_tokens(text: str) -> list[str]:
+    cleaned = _GPU_NOISE.sub(" ", _TRADEMARK.sub(" ", text))
+    tokens = re.findall(r"[a-z0-9]+", cleaned.lower())
+    while tokens and tokens[0] in _GPU_VENDOR_PREFIX:
+        tokens.pop(0)
+    return tokens
+
+
+def _expand_slash_variants(text: str) -> list[list[str]]:
+    """Expand pci.ids slash-lists like 'Radeon RX 6800/6800 XT / 6900 XT', inheriting the shared model prefix."""
+    variants: list[list[str]] = []
+    prefix: list[str] = []
+    for i, part in enumerate(text.split("/")):
+        toks = _gpu_tokens(part)
+        if not toks:
+            continue
+        if i == 0:
+            first_num = next((idx for idx, tok in enumerate(toks) if any(ch.isdigit() for ch in tok)), len(toks))
+            prefix = toks[:first_num]
+            variants.append(toks)
+        elif prefix and any(ch.isdigit() for ch in toks[0]):
+            variants.append(prefix + toks)
+        else:
+            variants.append(toks)
+    return variants
+
+
+def _token_subsequence(a: list[str], b: list[str]) -> bool:
+    if not a or not b:
+        return False
+    short, long = (a, b) if len(a) <= len(b) else (b, a)
+    n = len(short)
+    return any(long[i : i + n] == short for i in range(len(long) - n + 1))
+
+
 def _name_matches_registered(description: str, registered: str) -> bool:
-    """pci.ids names look like "GA104 [GeForce RTX 3060 Ti]"; compare with the marketing name in brackets."""
+    """pci.ids names look like "GA104 [GeForce RTX 3060 Ti]"; compare normalised tokens and tier qualifiers."""
+    desc_toks = _gpu_tokens(description)
+    if not desc_toks:
+        return False
+    desc_tiers = {t for t in desc_toks if t in _GPU_TIER_QUALIFIERS}
     bracket = re.findall(r"\[([^\]]+)\]", registered)
-    candidates = [part.strip() for part in (bracket[-1] if bracket else registered).split("/")]
-    return any(names_match(description, c) for c in candidates if c)
+    for cand_toks in _expand_slash_variants(bracket[-1] if bracket else registered):
+        cand_tiers = {t for t in cand_toks if t in _GPU_TIER_QUALIFIERS}
+        if desc_tiers == cand_tiers and _token_subsequence(desc_toks, cand_toks):
+            return True
+    return False

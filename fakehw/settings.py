@@ -25,6 +25,7 @@ def default_path() -> Path:
 class Settings(BaseModel):
     language: str = DEFAULT_LANGUAGE
     theme: str = DEFAULT_THEME
+    auto_check_updates: bool = True
 
     @classmethod
     def load(cls, path: Path | None = None) -> "Settings":

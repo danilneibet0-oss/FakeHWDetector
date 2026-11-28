@@ -41,7 +41,8 @@ pip install ".[ui]"        # the [ui] extra adds the graphical interface (PySide
 ${CLI_NAME} scan                # JSON report on stdout
 ${CLI_NAME} scan --format md -o report.md
 ${CLI_NAME} gui                 # graphical interface
-${CLI_NAME} kb update           # refresh pci.ids / usb.ids (the only command that uses the network)
+${CLI_NAME} update              # check GitHub / git for updates and install after confirmation
+${CLI_NAME} kb update           # refresh pci.ids / usb.ids (explicit network command)
 ${CLI_NAME} selftest            # checks that the bundled data files load
 ```
 
@@ -98,7 +99,9 @@ every finding with the signals behind it. It is not a replacement: use those too
 
 ## Privacy
 
-Everything runs locally and offline. The network is used only by `${CLI_NAME} kb update`, on your explicit command.
+Hardware scanning runs locally and offline. The network is used only for `${CLI_NAME} kb update` and application
+update checks via GitHub/git (`${CLI_NAME} update`, or the automatic startup check in the GUI, which always asks
+before installing and can be disabled in the window or via `${CLI_NAME} config --auto-updates off`).
 Serial numbers are hashed (`sha256:...`) in reports unless you ask otherwise with `--include-serials`; do not share
 reports that contain real serial numbers.
 

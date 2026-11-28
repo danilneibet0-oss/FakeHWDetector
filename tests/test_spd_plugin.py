@@ -45,7 +45,13 @@ def test_plugin_with_injected_reader_produces_ram_records():
     recs = SpdCollector(reader=lambda: [make_spd()], enabled=True, clock=CLOCK).collect()
     assert recs[0].device_class.value == "ram" and recs[0].source == "spd"
     assert recs[0].raw_ids["manufacturer_code"] == "802C"
+    assert recs[0].raw_ids["serial_shape"] == "normal"
     assert recs[0].strings["serial"].startswith("sha256:")
+
+
+def test_spd_records_placeholder_serial_shape():
+    recs = SpdCollector(reader=lambda: [make_spd(serial=b"\x00\x00\x00\x00")], enabled=True, clock=CLOCK).collect()
+    assert recs[0].raw_ids["serial_shape"] == "zeros"
 
 
 def test_reader_failure_reported():

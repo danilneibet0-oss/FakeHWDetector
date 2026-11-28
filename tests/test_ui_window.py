@@ -272,3 +272,108 @@ def test_export_markdown_by_extension(qtbot, tmp_path):
     w.export_button.click()
     text = out.read_text(encoding="utf-8")
     assert text.startswith(f"# {branding.APP_NAME}") and "kb.entry_marked_counterfeit" in text
+
+
+def test_resolve_export_path_honours_selected_filter():
+    from fakehw.ui.main_window import resolve_export_path
+
+    assert resolve_export_path("C:/tmp/fakehw-report", "Markdown report (*.md)") == "C:/tmp/fakehw-report.md"
+    assert resolve_export_path("C:/tmp/fakehw-report.json", "Markdown report (*.md)").endswith(".md")
+    assert resolve_export_path("C:/tmp/fakehw-report", "JSON report (*.json)") == "C:/tmp/fakehw-report.json"
+    assert resolve_export_path("", "Markdown report (*.md)") == ""
+
+
+def test_export_oserror_is_shown_in_status_not_raised(qtbot, tmp_path):
+    missing_dir = tmp_path / "does_not_exist" / "report.json"
+    w = scanned(qtbot, chooser=lambda: str(missing_dir))
+    w.export_button.click()
+    assert "Export failed" in w.statusBar().currentMessage()
+
+
+class FakeUpdater:
+    def __init__(self, info=None, check_error=None, apply_error=None, result=None):
+        from fakehw.updater import UpdateInfo, UpdateResult
+
+        self.info = info or UpdateInfo(available=False, mode="git", current_version="0.1.1", latest_version="0.1.1")
+        self.check_error = check_error
+        self.apply_error = apply_error
+        self.result = result or UpdateResult(applied=True, mode=self.info.mode, restart_required=True)
+        self.check_calls = 0
+        self.apply_calls = []
+
+    def check(self):
+        self.check_calls += 1
+        if self.check_error:
+            raise RuntimeError(self.check_error)
+        return self.info
+
+    def apply(self, info, relaunch_gui=False):
+        self.apply_calls.append((info, relaunch_gui))
+        if self.apply_error:
+            raise RuntimeError(self.apply_error)
+        return self.result
+
+
+def test_startup_auto_update_prompts_and_applies_on_confirm(qtbot):
+    from fakehw.updater import UpdateInfo
+
+    info = UpdateInfo(available=True, mode="git", current_version="0.1.1", latest_version="0.2.0", commits_behind=2)
+    upd = FakeUpdater(info=info)
+    confirmed = []
+    restarted = []
+    w = MainWindow(
+        service=FakeService(), sysinfo_source=FakeSysInfo(), app_updater=upd,
+        confirm_update=lambda i: (confirmed.append(i), True)[1],
+        restart_handler=restarted.append,
+    )
+    qtbot.addWidget(w)
+    qtbot.waitUntil(lambda: len(restarted) == 1, timeout=5000)
+    assert upd.check_calls == 1 and len(confirmed) == 1
+    assert upd.apply_calls == [(info, True)]
+    assert "0.2.0" in w.statusBar().currentMessage()
+
+
+def test_startup_auto_update_decline_does_not_apply(qtbot):
+    from fakehw.updater import UpdateInfo
+
+    info = UpdateInfo(available=True, mode="installer", current_version="0.1.1", latest_version="0.2.0")
+    upd = FakeUpdater(info=info)
+    w = MainWindow(
+        service=FakeService(), sysinfo_source=FakeSysInfo(), app_updater=upd,
+        confirm_update=lambda _i: False,
+    )
+    qtbot.addWidget(w)
+    qtbot.waitUntil(lambda: "0.2.0" in w.statusBar().currentMessage(), timeout=5000)
+    assert upd.apply_calls == []
+
+
+def test_startup_auto_update_disabled_in_settings_skips_check(qtbot):
+    Settings(auto_check_updates=False).save()
+    upd = FakeUpdater()
+    w = MainWindow(service=FakeService(), sysinfo_source=FakeSysInfo(), app_updater=upd)
+    qtbot.addWidget(w)
+    qtbot.wait(50)
+    assert upd.check_calls == 0 and not w.auto_updates_check.isChecked()
+    w.auto_updates_check.setChecked(True)
+    assert Settings.load().auto_check_updates is True
+
+
+def test_startup_silent_update_error_keeps_ready_status_while_manual_shows_error(qtbot):
+    upd = FakeUpdater(check_error="offline")
+    w = MainWindow(service=FakeService(), sysinfo_source=FakeSysInfo(), app_updater=upd)
+    qtbot.addWidget(w)
+    qtbot.waitUntil(lambda: upd.check_calls == 1 and w.update_button.isEnabled(), timeout=5000)
+    assert "Ready" in w.statusBar().currentMessage()
+    w.update_button.click()
+    qtbot.waitUntil(lambda: upd.check_calls == 2 and w.update_button.isEnabled(), timeout=5000)
+    assert "offline" in w.statusBar().currentMessage()
+
+
+def test_manual_update_check_when_up_to_date(qtbot):
+    Settings(auto_check_updates=False).save()
+    upd = FakeUpdater()
+    w = MainWindow(service=FakeService(), sysinfo_source=FakeSysInfo(), app_updater=upd)
+    qtbot.addWidget(w)
+    w.update_button.click()
+    qtbot.waitUntil(lambda: upd.check_calls == 1 and w.update_button.isEnabled(), timeout=5000)
+    assert "latest version" in w.statusBar().currentMessage()

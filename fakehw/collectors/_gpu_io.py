@@ -7,7 +7,6 @@ library is missing, so callers can report "could not verify" instead of failing.
 import ctypes
 import os
 import sys
-from ctypes import wintypes
 
 
 class GpuProbeUnavailable(RuntimeError):
@@ -112,46 +111,84 @@ def _load_nvml():
     raise GpuProbeUnavailable("nvml.dll not found (no NVIDIA driver)")
 
 
-def nvml_devices() -> list[dict]:
-    """Query every NVIDIA GPU through NVML. Individual unsupported queries are simply omitted."""
-    if sys.platform != "win32":
-        raise GpuProbeUnavailable("NVML probe is Windows only here")
-    lib = _load_nvml()
-    if lib.nvmlInit_v2() != 0:
+def _nvml_fn(lib, names: tuple[str, ...], argtypes: list, restype=ctypes.c_int):
+    """Resolve the first available symbol in `names` and set its ctypes signature, or return None."""
+    for name in names:
+        fn = getattr(lib, name, None)
+        if fn is not None:
+            if hasattr(fn, "argtypes"):
+                fn.argtypes = argtypes
+            if hasattr(fn, "restype"):
+                fn.restype = restype
+            return fn
+    return None
+
+
+def _query_nvml(lib) -> list[dict]:
+    init_fn = _nvml_fn(lib, ("nvmlInit_v2", "nvmlInit"), [])
+    shutdown_fn = _nvml_fn(lib, ("nvmlShutdown",), [])
+    count_fn = _nvml_fn(lib, ("nvmlDeviceGetCount_v2", "nvmlDeviceGetCount"), [ctypes.POINTER(ctypes.c_uint)])
+    handle_fn = _nvml_fn(
+        lib, ("nvmlDeviceGetHandleByIndex_v2", "nvmlDeviceGetHandleByIndex"),
+        [ctypes.c_uint, ctypes.POINTER(ctypes.c_void_p)],
+    )
+    if not all((init_fn, shutdown_fn, count_fn, handle_fn)):
+        raise GpuProbeUnavailable("nvml.dll is missing required symbols")
+
+    name_fn = _nvml_fn(lib, ("nvmlDeviceGetName",), [ctypes.c_void_p, ctypes.c_char_p, ctypes.c_uint])
+    mem_fn = _nvml_fn(lib, ("nvmlDeviceGetMemoryInfo",), [ctypes.c_void_p, ctypes.POINTER(_Memory)])
+    pci_fn = _nvml_fn(lib, ("nvmlDeviceGetPciInfo_v3", "nvmlDeviceGetPciInfo_v2"), [ctypes.c_void_p, ctypes.c_void_p])
+    uint_fns = {
+        key: _nvml_fn(lib, (sym,), [ctypes.c_void_p, ctypes.POINTER(ctypes.c_uint)])
+        for sym, key in (
+            ("nvmlDeviceGetMemoryBusWidth", "memory_bus_width"),
+            ("nvmlDeviceGetCurrPcieLinkGeneration", "pcie_gen_current"),
+            ("nvmlDeviceGetMaxPcieLinkGeneration", "pcie_gen_max"),
+            ("nvmlDeviceGetCurrPcieLinkWidth", "pcie_width_current"),
+            ("nvmlDeviceGetMaxPcieLinkWidth", "pcie_width_max"),
+        )
+    }
+
+    if init_fn() != 0:
         raise GpuProbeUnavailable("nvmlInit failed")
     out: list[dict] = []
     try:
         count = ctypes.c_uint()
-        if lib.nvmlDeviceGetCount_v2(ctypes.byref(count)) != 0:
+        if count_fn(ctypes.byref(count)) != 0:
             raise GpuProbeUnavailable("nvmlDeviceGetCount failed")
         for i in range(count.value):
             handle = ctypes.c_void_p()
-            if lib.nvmlDeviceGetHandleByIndex_v2(i, ctypes.byref(handle)) != 0:
+            if handle_fn(i, ctypes.byref(handle)) != 0:
                 continue
             info: dict = {}
-
-            def uint(fn: str, key: str) -> None:
+            if name_fn is not None:
+                name = ctypes.create_string_buffer(96)
+                if name_fn(handle, name, 96) == 0:
+                    info["name"] = name.value.decode("ascii", "replace")
+            if mem_fn is not None:
+                mem = _Memory()
+                if mem_fn(handle, ctypes.byref(mem)) == 0:
+                    info["memory_total"] = mem.total
+            for key, fn in uint_fns.items():
+                if fn is None:
+                    continue
                 v = ctypes.c_uint()
-                if getattr(lib, fn)(handle, ctypes.byref(v)) == 0:
+                if fn(handle, ctypes.byref(v)) == 0:
                     info[key] = v.value
-
-            name = ctypes.create_string_buffer(96)
-            if lib.nvmlDeviceGetName(handle, name, 96) == 0:
-                info["name"] = name.value.decode("ascii", "replace")
-            mem = _Memory()
-            if lib.nvmlDeviceGetMemoryInfo(handle, ctypes.byref(mem)) == 0:
-                info["memory_total"] = mem.total
-            uint("nvmlDeviceGetMemoryBusWidth", "memory_bus_width")
-            uint("nvmlDeviceGetCurrPcieLinkGeneration", "pcie_gen_current")
-            uint("nvmlDeviceGetMaxPcieLinkGeneration", "pcie_gen_max")
-            uint("nvmlDeviceGetCurrPcieLinkWidth", "pcie_width_current")
-            uint("nvmlDeviceGetMaxPcieLinkWidth", "pcie_width_max")
-            pci = ctypes.create_string_buffer(256)  # nvmlPciInfo_t: 16 + 5*4 + 32 bytes; padded for safety
-            if lib.nvmlDeviceGetPciInfo_v3(handle, pci) == 0:
-                # busIdLegacy[16], domain, bus, device, pciDeviceId (device<<16 | vendor), pciSubSystemId, busId[32]
-                info["pci_device_id"] = int.from_bytes(pci.raw[28:32], "little")
-                info["pci_subsystem_id"] = int.from_bytes(pci.raw[32:36], "little")
+            if pci_fn is not None:
+                pci = ctypes.create_string_buffer(256)  # nvmlPciInfo_t: 16 + 5*4 + 32 bytes; padded for safety
+                if pci_fn(handle, pci) == 0:
+                    # busIdLegacy[16], domain, bus, device, pciDeviceId (device<<16 | vendor), pciSubSystemId, busId[32]
+                    info["pci_device_id"] = int.from_bytes(pci.raw[28:32], "little")
+                    info["pci_subsystem_id"] = int.from_bytes(pci.raw[32:36], "little")
             out.append(info)
     finally:
-        lib.nvmlShutdown()
+        shutdown_fn()
     return out
+
+
+def nvml_devices() -> list[dict]:
+    """Query every NVIDIA GPU through NVML. Individual unsupported queries are simply omitted."""
+    if sys.platform != "win32":
+        raise GpuProbeUnavailable("NVML probe is Windows only here")
+    return _query_nvml(_load_nvml())

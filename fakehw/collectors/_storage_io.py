@@ -97,7 +97,9 @@ def _open(k, index: int, access: int):
 
 def _ioctl(k, h, code: int, inbuf, outbuf) -> int:
     returned = wintypes.DWORD(0)
-    ok = k.DeviceIoControl(h, code, inbuf, ctypes.sizeof(inbuf), outbuf, ctypes.sizeof(outbuf),
+    in_ptr = ctypes.byref(inbuf) if isinstance(inbuf, ctypes.Structure) else inbuf
+    out_ptr = ctypes.byref(outbuf) if isinstance(outbuf, ctypes.Structure) else outbuf
+    ok = k.DeviceIoControl(h, code, in_ptr, ctypes.sizeof(inbuf), out_ptr, ctypes.sizeof(outbuf),
                            ctypes.byref(returned), None)
     if not ok:
         err = ctypes.get_last_error()
@@ -129,20 +131,54 @@ def read_nvme_identify(index: int) -> bytes:
     return bytes(buf[start : start + data_len])
 
 
+class _AtaPassThroughEx(ctypes.Structure):
+    """ATA_PASS_THROUGH_EX (ntddscsi.h): natural alignment inserts 4-byte padding before DataBufferOffset on x64."""
+
+    _fields_ = [
+        ("Length", ctypes.c_uint16),
+        ("AtaFlags", ctypes.c_uint16),
+        ("PathId", ctypes.c_uint8),
+        ("TargetId", ctypes.c_uint8),
+        ("Lun", ctypes.c_uint8),
+        ("ReservedAsUchar", ctypes.c_uint8),
+        ("DataTransferLength", ctypes.c_uint32),
+        ("TimeOutValue", ctypes.c_uint32),
+        ("ReservedAsUlong", ctypes.c_uint32),
+        ("DataBufferOffset", ctypes.c_size_t),
+        ("PreviousTaskFile", ctypes.c_uint8 * 8),
+        ("CurrentTaskFile", ctypes.c_uint8 * 8),
+    ]
+
+
+class _AtaIdentifyBuffer(ctypes.Structure):
+    _fields_ = [
+        ("header", _AtaPassThroughEx),
+        ("data", ctypes.c_ubyte * 512),
+    ]
+
+
+def build_ata_identify_request() -> _AtaIdentifyBuffer:
+    """Build an ATA_PASS_THROUGH_EX request buffer for IDENTIFY DEVICE (0xEC)."""
+    buf = _AtaIdentifyBuffer()
+    hdr = ctypes.sizeof(_AtaPassThroughEx)
+    buf.header.Length = hdr
+    buf.header.AtaFlags = 0x02  # ATA_FLAGS_DATA_IN
+    buf.header.DataTransferLength = 512
+    buf.header.TimeOutValue = 10
+    buf.header.DataBufferOffset = _AtaIdentifyBuffer.data.offset
+    buf.header.CurrentTaskFile[6] = 0xEC  # IDENTIFY DEVICE
+    return buf
+
+
 def read_ata_identify(index: int) -> bytes:
     """ATA IDENTIFY DEVICE via IOCTL_ATA_PASS_THROUGH; needs administrator rights. Returns 512 bytes."""
     if sys.platform != "win32":
         raise StorageIoError("Windows only")
     k = _kernel32()
-    hdr = 48  # sizeof(ATA_PASS_THROUGH_EX) on x64
-    total = hdr + 512
-    buf = (ctypes.c_ubyte * total)()
-    # Length, AtaFlags(DATA_IN=2), PathId, TargetId, Lun, Reserved, DataTransferLength, TimeOut, Reserved, DataBufferOffset
-    struct.pack_into("<HHBBBBIIIQ", buf, 0, hdr, 0x02, 0, 0, 0, 0, 512, 10, 0, hdr)
-    buf[hdr - 8 + 6] = 0xEC  # CurrentTaskFile[6] = command: IDENTIFY DEVICE
+    buf = build_ata_identify_request()
     h = _open(k, index, _GENERIC_READ | _GENERIC_WRITE)
     try:
         _ioctl(k, h, _IOCTL_ATA_PASS_THROUGH, buf, buf)
     finally:
         k.CloseHandle(h)
-    return bytes(buf[hdr : hdr + 512])
+    return bytes(buf.data)
