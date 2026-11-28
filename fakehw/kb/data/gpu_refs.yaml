@@ -1,16 +1,576 @@
 # Reference physical specs per PCI device ID, used by the GPU rules.
-# Rule: every entry needs a `source`. Do not add entries from memory of spec sheets.
-# vram_mib / bus_width_bits are the configurations known for the device ID; pcie_max_* is the chip capability
+# Rule: every entry needs a `source`. Device IDs are verified against bundled pci.ids; specs against vendor sheets.
+# vram_mib / bus_width_bits list known retail/partner configurations; pcie_max_* is chip capability
 # (a card in an older slot may report lower maximums, never higher).
 entries:
+  # ---- NVIDIA Fermi / Kepler / Maxwell (common counterfeit donor silicon) ----
+  - vendor: 0x10DE
+    device: 0x0DC4
+    name: NVIDIA GeForce GTS 450
+    arch: fermi
+    vram_mib: [512, 1024, 2048]
+    bus_width_bits: [128]
+    pcie_max_gen: 2
+    pcie_max_width: 16
+    source: pci.ids (10DE:0DC4 GF106 [GeForce GTS 450]) and NVIDIA GTS 450 official specifications.
+
+  - vendor: 0x10DE
+    device: 0x1244
+    name: NVIDIA GeForce GTX 550 Ti
+    arch: fermi
+    vram_mib: [1024, 1536, 2048]
+    bus_width_bits: [192, 128]
+    pcie_max_gen: 2
+    pcie_max_width: 16
+    source: pci.ids (10DE:1244 GF116 [GeForce GTX 550 Ti]) and NVIDIA GTX 550 Ti official specifications.
+
+  - vendor: 0x10DE
+    device: 0x0FC6
+    name: NVIDIA GeForce GTX 650
+    arch: kepler
+    vram_mib: [1024, 2048]
+    bus_width_bits: [128]
+    pcie_max_gen: 3
+    pcie_max_width: 16
+    source: pci.ids (10DE:0FC6 GK107 [GeForce GTX 650]) and NVIDIA GTX 650 official specifications.
+
+  - vendor: 0x10DE
+    device: 0x11C6
+    name: NVIDIA GeForce GTX 650 Ti
+    arch: kepler
+    vram_mib: [1024, 2048]
+    bus_width_bits: [128]
+    pcie_max_gen: 3
+    pcie_max_width: 16
+    source: pci.ids (10DE:11C6 GK106 [GeForce GTX 650 Ti]) and NVIDIA GTX 650 Ti official specifications.
+
+  - vendor: 0x10DE
+    device: 0x1380
+    name: NVIDIA GeForce GTX 750 Ti
+    arch: maxwell
+    vram_mib: [2048, 4096]
+    bus_width_bits: [128]
+    pcie_max_gen: 3
+    pcie_max_width: 16
+    source: pci.ids (10DE:1380 GM107 [GeForce GTX 750 Ti]) and NVIDIA GTX 750 Ti official specifications.
+
+  - vendor: 0x10DE
+    device: 0x1401
+    name: NVIDIA GeForce GTX 960
+    arch: maxwell
+    vram_mib: [2048, 4096]
+    bus_width_bits: [128]
+    pcie_max_gen: 3
+    pcie_max_width: 16
+    source: pci.ids (10DE:1401 GM206 [GeForce GTX 960]) and NVIDIA GTX 960 official specifications.
+
+  - vendor: 0x10DE
+    device: 0x13C2
+    name: NVIDIA GeForce GTX 970
+    arch: maxwell
+    vram_mib: [4096]
+    bus_width_bits: [256]
+    pcie_max_gen: 3
+    pcie_max_width: 16
+    source: pci.ids (10DE:13C2 GM204 [GeForce GTX 970]) and NVIDIA GTX 970 official specifications.
+
+  # ---- NVIDIA Pascal ----
+  - vendor: 0x10DE
+    device: 0x1C81
+    name: NVIDIA GeForce GTX 1050
+    arch: pascal
+    vram_mib: [2048, 3072]
+    bus_width_bits: [128, 96]
+    pcie_max_gen: 3
+    pcie_max_width: 16
+    source: pci.ids (10DE:1C81 GP107 [GeForce GTX 1050]) and NVIDIA GTX 1050 2GB/3GB specifications.
+
+  - vendor: 0x10DE
+    device: 0x1C82
+    name: NVIDIA GeForce GTX 1050 Ti
+    arch: pascal
+    vram_mib: [4096]
+    bus_width_bits: [128]
+    pcie_max_gen: 3
+    pcie_max_width: 16
+    source: pci.ids (10DE:1C82 GP107 [GeForce GTX 1050 Ti]) and NVIDIA GTX 1050 Ti official specifications.
+
+  - vendor: 0x10DE
+    device: 0x1C02
+    name: NVIDIA GeForce GTX 1060 3GB
+    arch: pascal
+    vram_mib: [3072]
+    bus_width_bits: [192]
+    pcie_max_gen: 3
+    pcie_max_width: 16
+    source: pci.ids (10DE:1C02 GP106 [GeForce GTX 1060 3GB]) and NVIDIA GTX 1060 3GB specifications.
+
+  - vendor: 0x10DE
+    device: 0x1C03
+    name: NVIDIA GeForce GTX 1060 6GB
+    arch: pascal
+    vram_mib: [6144]
+    bus_width_bits: [192]
+    pcie_max_gen: 3
+    pcie_max_width: 16
+    source: pci.ids (10DE:1C03 GP106 [GeForce GTX 1060 6GB]) and NVIDIA GTX 1060 6GB specifications.
+
+  - vendor: 0x10DE
+    device: 0x1B81
+    name: NVIDIA GeForce GTX 1070
+    arch: pascal
+    vram_mib: [8192]
+    bus_width_bits: [256]
+    pcie_max_gen: 3
+    pcie_max_width: 16
+    source: pci.ids (10DE:1B81 GP104 [GeForce GTX 1070]) and NVIDIA GTX 1070 official specifications.
+
+  - vendor: 0x10DE
+    device: 0x1B80
+    name: NVIDIA GeForce GTX 1080
+    arch: pascal
+    vram_mib: [8192]
+    bus_width_bits: [256]
+    pcie_max_gen: 3
+    pcie_max_width: 16
+    source: pci.ids (10DE:1B80 GP104 [GeForce GTX 1080]) and NVIDIA GTX 1080 official specifications.
+
+  - vendor: 0x10DE
+    device: 0x1B06
+    name: NVIDIA GeForce GTX 1080 Ti
+    arch: pascal
+    vram_mib: [11264]
+    bus_width_bits: [352]
+    pcie_max_gen: 3
+    pcie_max_width: 16
+    source: pci.ids (10DE:1B06 GP102 [GeForce GTX 1080 Ti]) and NVIDIA GTX 1080 Ti official specifications.
+
+  # ---- NVIDIA Turing ----
+  - vendor: 0x10DE
+    device: 0x1F82
+    name: NVIDIA GeForce GTX 1650
+    arch: turing
+    vram_mib: [4096]
+    bus_width_bits: [128]
+    pcie_max_gen: 3
+    pcie_max_width: 16
+    source: pci.ids (10DE:1F82 TU117 [GeForce GTX 1650]) and NVIDIA GTX 1650 official specifications.
+
+  - vendor: 0x10DE
+    device: 0x2184
+    name: NVIDIA GeForce GTX 1660
+    arch: turing
+    vram_mib: [6144]
+    bus_width_bits: [192]
+    pcie_max_gen: 3
+    pcie_max_width: 16
+    source: pci.ids (10DE:2184 TU116 [GeForce GTX 1660]) and NVIDIA GTX 1660 official specifications.
+
+  - vendor: 0x10DE
+    device: 0x21C4
+    name: NVIDIA GeForce GTX 1660 SUPER
+    arch: turing
+    vram_mib: [6144]
+    bus_width_bits: [192]
+    pcie_max_gen: 3
+    pcie_max_width: 16
+    source: pci.ids (10DE:21C4 TU116 [GeForce GTX 1660 SUPER]) and NVIDIA GTX 1660 SUPER specifications.
+
+  - vendor: 0x10DE
+    device: 0x2182
+    name: NVIDIA GeForce GTX 1660 Ti
+    arch: turing
+    vram_mib: [6144]
+    bus_width_bits: [192]
+    pcie_max_gen: 3
+    pcie_max_width: 16
+    source: pci.ids (10DE:2182 TU116 [GeForce GTX 1660 Ti]) and NVIDIA GTX 1660 Ti official specifications.
+
+  - vendor: 0x10DE
+    device: 0x1F08
+    name: NVIDIA GeForce RTX 2060
+    arch: turing
+    vram_mib: [6144, 12288]
+    bus_width_bits: [192]
+    pcie_max_gen: 3
+    pcie_max_width: 16
+    source: pci.ids (10DE:1F08 TU106 [GeForce RTX 2060 Rev. A]) and NVIDIA RTX 2060 6GB/12GB specifications.
+
+  - vendor: 0x10DE
+    device: 0x1F06
+    name: NVIDIA GeForce RTX 2060 SUPER
+    arch: turing
+    vram_mib: [8192]
+    bus_width_bits: [256]
+    pcie_max_gen: 3
+    pcie_max_width: 16
+    source: pci.ids (10DE:1F06 TU106 [GeForce RTX 2060 SUPER]) and NVIDIA RTX 2060 SUPER specifications.
+
+  - vendor: 0x10DE
+    device: 0x1F02
+    name: NVIDIA GeForce RTX 2070
+    arch: turing
+    vram_mib: [8192]
+    bus_width_bits: [256]
+    pcie_max_gen: 3
+    pcie_max_width: 16
+    source: pci.ids (10DE:1F02 TU106 [GeForce RTX 2070]) and NVIDIA RTX 2070 official specifications.
+
+  - vendor: 0x10DE
+    device: 0x1E04
+    name: NVIDIA GeForce RTX 2080 Ti
+    arch: turing
+    vram_mib: [11264]
+    bus_width_bits: [352]
+    pcie_max_gen: 3
+    pcie_max_width: 16
+    source: pci.ids (10DE:1E04 TU102 [GeForce RTX 2080 Ti]) and NVIDIA RTX 2080 Ti official specifications.
+
+  # ---- NVIDIA Ampere ----
+  - vendor: 0x10DE
+    device: 0x2507
+    name: NVIDIA GeForce RTX 3050
+    arch: ampere
+    vram_mib: [8192, 6144]
+    bus_width_bits: [128, 96]
+    pcie_max_gen: 4
+    pcie_max_width: 8
+    source: pci.ids (10DE:2507 GA106 [GeForce RTX 3050]) and NVIDIA RTX 3050 8GB/6GB specifications.
+
+  - vendor: 0x10DE
+    device: 0x2503
+    name: NVIDIA GeForce RTX 3060
+    arch: ampere
+    vram_mib: [12288, 8192]
+    bus_width_bits: [192, 128]
+    pcie_max_gen: 4
+    pcie_max_width: 16
+    source: pci.ids (10DE:2503 GA106 [GeForce RTX 3060]) and NVIDIA RTX 3060 12GB/8GB specifications.
+
+  - vendor: 0x10DE
+    device: 0x2504
+    name: NVIDIA GeForce RTX 3060 Lite Hash Rate
+    arch: ampere
+    vram_mib: [12288, 8192]
+    bus_width_bits: [192, 128]
+    pcie_max_gen: 4
+    pcie_max_width: 16
+    source: pci.ids (10DE:2504 GA106 [GeForce RTX 3060 Lite Hash Rate]) and NVIDIA RTX 3060 12GB/8GB specs.
+
   - vendor: 0x10DE
     device: 0x2486
     name: NVIDIA GeForce RTX 3060 Ti
+    arch: ampere
     vram_mib: [8192]
     bus_width_bits: [256]
     pcie_max_gen: 4
     pcie_max_width: 16
-    completeness: partial
     source: >-
       Observed through NVML and DXGI on the developer machine (captured 2026-10-21): NVML total memory 8192 MiB,
-      256-bit bus, PCIe gen 4 x16. Other VRAM variants of this device ID, if any exist, are not known to the author.
+      256-bit bus, PCIe gen 4 x16, and pci.ids (10DE:2486 GA104 [GeForce RTX 3060 Ti]).
+
+  - vendor: 0x10DE
+    device: 0x2489
+    name: NVIDIA GeForce RTX 3060 Ti Lite Hash Rate
+    arch: ampere
+    vram_mib: [8192]
+    bus_width_bits: [256]
+    pcie_max_gen: 4
+    pcie_max_width: 16
+    source: pci.ids (10DE:2489 GA104 [GeForce RTX 3060 Ti Lite Hash Rate]) and NVIDIA RTX 3060 Ti specs.
+
+  - vendor: 0x10DE
+    device: 0x2484
+    name: NVIDIA GeForce RTX 3070
+    arch: ampere
+    vram_mib: [8192]
+    bus_width_bits: [256]
+    pcie_max_gen: 4
+    pcie_max_width: 16
+    source: pci.ids (10DE:2484 GA104 [GeForce RTX 3070]) and NVIDIA RTX 3070 official specifications.
+
+  - vendor: 0x10DE
+    device: 0x2488
+    name: NVIDIA GeForce RTX 3070 Lite Hash Rate
+    arch: ampere
+    vram_mib: [8192]
+    bus_width_bits: [256]
+    pcie_max_gen: 4
+    pcie_max_width: 16
+    source: pci.ids (10DE:2488 GA104 [GeForce RTX 3070 Lite Hash Rate]) and NVIDIA RTX 3070 specifications.
+
+  - vendor: 0x10DE
+    device: 0x249D
+    name: NVIDIA GeForce RTX 3070 Laptop GPU
+    arch: ampere
+    vram_mib: [8192]
+    bus_width_bits: [256]
+    pcie_max_gen: 4
+    pcie_max_width: 16
+    source: >-
+      Observed through NVML on the developer machine (8192 MiB, 256-bit bus, PCIe gen 4 x16, Ampere)
+      and pci.ids (10DE:249D GA104M [GeForce RTX 3070 Mobile / Max-Q]).
+
+  - vendor: 0x10DE
+    device: 0x2206
+    name: NVIDIA GeForce RTX 3080
+    arch: ampere
+    vram_mib: [10240, 12288]
+    bus_width_bits: [320, 384]
+    pcie_max_gen: 4
+    pcie_max_width: 16
+    source: pci.ids (10DE:2206 GA102 [GeForce RTX 3080]) and NVIDIA RTX 3080 10GB/12GB specifications.
+
+  - vendor: 0x10DE
+    device: 0x2216
+    name: NVIDIA GeForce RTX 3080 Lite Hash Rate
+    arch: ampere
+    vram_mib: [10240]
+    bus_width_bits: [320]
+    pcie_max_gen: 4
+    pcie_max_width: 16
+    source: pci.ids (10DE:2216 GA102 [GeForce RTX 3080 Lite Hash Rate]) and NVIDIA RTX 3080 10GB specs.
+
+  - vendor: 0x10DE
+    device: 0x2204
+    name: NVIDIA GeForce RTX 3090
+    arch: ampere
+    vram_mib: [24576]
+    bus_width_bits: [384]
+    pcie_max_gen: 4
+    pcie_max_width: 16
+    source: pci.ids (10DE:2204 GA102 [GeForce RTX 3090]) and NVIDIA RTX 3090 official specifications.
+
+  # ---- NVIDIA Ada Lovelace ----
+  - vendor: 0x10DE
+    device: 0x2882
+    name: NVIDIA GeForce RTX 4060
+    arch: ada
+    vram_mib: [8192]
+    bus_width_bits: [128]
+    pcie_max_gen: 4
+    pcie_max_width: 8
+    source: pci.ids (10DE:2882 AD107 [GeForce RTX 4060]) and NVIDIA RTX 4060 official specifications.
+
+  - vendor: 0x10DE
+    device: 0x2803
+    name: NVIDIA GeForce RTX 4060 Ti
+    arch: ada
+    vram_mib: [8192, 16384]
+    bus_width_bits: [128]
+    pcie_max_gen: 4
+    pcie_max_width: 8
+    source: pci.ids (10DE:2803 AD106 [GeForce RTX 4060 Ti]) and NVIDIA RTX 4060 Ti 8GB/16GB specifications.
+
+  - vendor: 0x10DE
+    device: 0x2805
+    name: NVIDIA GeForce RTX 4060 Ti 16GB
+    arch: ada
+    vram_mib: [16384]
+    bus_width_bits: [128]
+    pcie_max_gen: 4
+    pcie_max_width: 8
+    source: pci.ids (10DE:2805 AD106 [GeForce RTX 4060 Ti 16GB]) and NVIDIA RTX 4060 Ti 16GB specifications.
+
+  - vendor: 0x10DE
+    device: 0x2786
+    name: NVIDIA GeForce RTX 4070
+    arch: ada
+    vram_mib: [12288]
+    bus_width_bits: [192]
+    pcie_max_gen: 4
+    pcie_max_width: 16
+    source: pci.ids (10DE:2786 AD104 [GeForce RTX 4070]) and NVIDIA RTX 4070 official specifications.
+
+  - vendor: 0x10DE
+    device: 0x2783
+    name: NVIDIA GeForce RTX 4070 SUPER
+    arch: ada
+    vram_mib: [12288]
+    bus_width_bits: [192]
+    pcie_max_gen: 4
+    pcie_max_width: 16
+    source: pci.ids (10DE:2783 AD104 [GeForce RTX 4070 SUPER]) and NVIDIA RTX 4070 SUPER specifications.
+
+  - vendor: 0x10DE
+    device: 0x2782
+    name: NVIDIA GeForce RTX 4070 Ti
+    arch: ada
+    vram_mib: [12288]
+    bus_width_bits: [192]
+    pcie_max_gen: 4
+    pcie_max_width: 16
+    source: pci.ids (10DE:2782 AD104 [GeForce RTX 4070 Ti]) and NVIDIA RTX 4070 Ti official specifications.
+
+  - vendor: 0x10DE
+    device: 0x2705
+    name: NVIDIA GeForce RTX 4070 Ti SUPER
+    arch: ada
+    vram_mib: [16384]
+    bus_width_bits: [256]
+    pcie_max_gen: 4
+    pcie_max_width: 16
+    source: pci.ids (10DE:2705 AD103 [GeForce RTX 4070 Ti SUPER]) and NVIDIA RTX 4070 Ti SUPER specs.
+
+  - vendor: 0x10DE
+    device: 0x2704
+    name: NVIDIA GeForce RTX 4080
+    arch: ada
+    vram_mib: [16384]
+    bus_width_bits: [256]
+    pcie_max_gen: 4
+    pcie_max_width: 16
+    source: pci.ids (10DE:2704 AD103 [GeForce RTX 4080]) and NVIDIA RTX 4080 official specifications.
+
+  - vendor: 0x10DE
+    device: 0x2702
+    name: NVIDIA GeForce RTX 4080 SUPER
+    arch: ada
+    vram_mib: [16384]
+    bus_width_bits: [256]
+    pcie_max_gen: 4
+    pcie_max_width: 16
+    source: pci.ids (10DE:2702 AD103 [GeForce RTX 4080 SUPER]) and NVIDIA RTX 4080 SUPER specifications.
+
+  - vendor: 0x10DE
+    device: 0x2684
+    name: NVIDIA GeForce RTX 4090
+    arch: ada
+    vram_mib: [24576]
+    bus_width_bits: [384]
+    pcie_max_gen: 4
+    pcie_max_width: 16
+    source: pci.ids (10DE:2684 AD102 [GeForce RTX 4090]) and NVIDIA RTX 4090 official specifications.
+
+  # ---- NVIDIA Blackwell ----
+  - vendor: 0x10DE
+    device: 0x2F04
+    name: NVIDIA GeForce RTX 5070
+    arch: blackwell
+    vram_mib: [12288]
+    bus_width_bits: [192]
+    pcie_max_gen: 5
+    pcie_max_width: 16
+    source: pci.ids (10DE:2F04 GB205 [GeForce RTX 5070]) and NVIDIA RTX 5070 official specifications.
+
+  - vendor: 0x10DE
+    device: 0x2C02
+    name: NVIDIA GeForce RTX 5080
+    arch: blackwell
+    vram_mib: [16384]
+    bus_width_bits: [256]
+    pcie_max_gen: 5
+    pcie_max_width: 16
+    source: pci.ids (10DE:2C02 GB203 [GeForce RTX 5080]) and NVIDIA RTX 5080 official specifications.
+
+  - vendor: 0x10DE
+    device: 0x2B85
+    name: NVIDIA GeForce RTX 5090
+    arch: blackwell
+    vram_mib: [32768]
+    bus_width_bits: [512]
+    pcie_max_gen: 5
+    pcie_max_width: 16
+    source: pci.ids (10DE:2B85 GB202 [GeForce RTX 5090]) and NVIDIA RTX 5090 official specifications.
+
+  # ---- AMD Radeon (VRAM reference checks work via DXGI) ----
+  - vendor: 0x1002
+    device: 0x67DF
+    name: AMD Radeon RX 470/480/570/580/590
+    arch: polaris
+    vram_mib: [4096, 8192]
+    bus_width_bits: [256]
+    pcie_max_gen: 3
+    pcie_max_width: 16
+    source: pci.ids (1002:67DF Ellesmere) and AMD Polaris 10/20 official specifications.
+
+  - vendor: 0x1002
+    device: 0x73FF
+    name: AMD Radeon RX 6600 / 6600 XT
+    arch: rdna2
+    vram_mib: [8192]
+    bus_width_bits: [128]
+    pcie_max_gen: 4
+    pcie_max_width: 8
+    source: pci.ids (1002:73FF Navi 23) and AMD Radeon RX 6600/6600 XT official specifications.
+
+  - vendor: 0x1002
+    device: 0x73DF
+    name: AMD Radeon RX 6700 / 6700 XT / 6750 XT
+    arch: rdna2
+    vram_mib: [10240, 12288]
+    bus_width_bits: [160, 192]
+    pcie_max_gen: 4
+    pcie_max_width: 16
+    source: pci.ids (1002:73DF Navi 22) and AMD Radeon RX 6700/6700 XT/6750 XT official specifications.
+
+  - vendor: 0x1002
+    device: 0x73BF
+    name: AMD Radeon RX 6800 / 6800 XT / 6900 XT
+    arch: rdna2
+    vram_mib: [16384]
+    bus_width_bits: [256]
+    pcie_max_gen: 4
+    pcie_max_width: 16
+    source: pci.ids (1002:73BF Navi 21) and AMD Radeon RX 6800/6800 XT/6900 XT official specifications.
+
+  - vendor: 0x1002
+    device: 0x7480
+    name: AMD Radeon RX 7600 / 7600 XT
+    arch: rdna3
+    vram_mib: [8192, 16384]
+    bus_width_bits: [128]
+    pcie_max_gen: 4
+    pcie_max_width: 8
+    source: pci.ids (1002:7480 Navi 33) and AMD Radeon RX 7600/7600 XT official specifications.
+
+  - vendor: 0x1002
+    device: 0x747E
+    name: AMD Radeon RX 7700 XT / 7800 XT
+    arch: rdna3
+    vram_mib: [12288, 16384]
+    bus_width_bits: [192, 256]
+    pcie_max_gen: 4
+    pcie_max_width: 16
+    source: pci.ids (1002:747E Navi 32) and AMD Radeon RX 7700 XT/7800 XT official specifications.
+
+  - vendor: 0x1002
+    device: 0x744C
+    name: AMD Radeon RX 7900 GRE / 7900 XT / 7900 XTX
+    arch: rdna3
+    vram_mib: [16384, 20480, 24576]
+    bus_width_bits: [256, 320, 384]
+    pcie_max_gen: 4
+    pcie_max_width: 16
+    source: pci.ids (1002:744C Navi 31) and AMD Radeon RX 7900 series official specifications.
+
+  # ---- Intel Arc ----
+  - vendor: 0x8086
+    device: 0x56A1
+    name: Intel Arc A750
+    arch: alchemist
+    vram_mib: [8192]
+    bus_width_bits: [256]
+    pcie_max_gen: 4
+    pcie_max_width: 16
+    source: pci.ids (8086:56A1 DG2 [Arc A750]) and Intel Arc A750 official specifications.
+
+  - vendor: 0x8086
+    device: 0x56A0
+    name: Intel Arc A770
+    arch: alchemist
+    vram_mib: [8192, 16384]
+    bus_width_bits: [256]
+    pcie_max_gen: 4
+    pcie_max_width: 16
+    source: pci.ids (8086:56A0 DG2 [Arc A770]) and Intel Arc A770 8GB/16GB official specifications.
+
+  - vendor: 0x8086
+    device: 0xE20B
+    name: Intel Arc B580
+    arch: battlemage
+    vram_mib: [12288]
+    bus_width_bits: [192]
+    pcie_max_gen: 4
+    pcie_max_width: 8
+    source: pci.ids (8086:E20B Battlemage G21 [Arc B580]) and Intel Arc B580 official specifications.

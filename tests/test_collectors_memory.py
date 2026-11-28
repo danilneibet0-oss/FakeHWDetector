@@ -48,10 +48,26 @@ def test_manufacturer_name_is_not_treated_as_jedec_code():
 
 
 def test_hex_manufacturer_becomes_code():
+    from fakehw.collectors.memory import parse_jedec_code
+
+    for raw_val, expected in (
+        ("802c", "802C"),
+        ("0x802C", "802C"),
+        ("80 2C", "802C"),
+        ("80-2C", "802C"),
+        ("80AD000080AD", "80AD"),
+        ("04CB00000000", "04CB"),
+        ("80CE0000", "80CE"),
+    ):
+        assert parse_jedec_code(raw_val) == expected
+    assert parse_jedec_code("Kingston") is None
+    assert parse_jedec_code("12345678") is None
+
     es = copy.deepcopy(entries())
-    es[0]["Manufacturer"] = "802c"
+    es[0]["Manufacturer"] = "80AD000080AD"
     r = collect(es)[0]
-    assert r.raw_ids["manufacturer_code"] == "802C"
+    assert r.raw_ids["manufacturer_code"] == "80AD"
+    assert r.strings["jedec_manufacturer"] == "SK Hynix"
 
 
 def test_serial_hashed_by_default_and_plain_with_flag():

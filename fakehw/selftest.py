@@ -34,9 +34,15 @@ def _gpu_refs() -> str:
     return f"{len(GpuRefs.load().entries)} entries"
 
 
+def _jedec() -> str:
+    from .kb.jedec import JedecTable
+
+    return f"{len(JedecTable.load().entries)} entries"
+
+
 CHECKS: list[tuple[str, Callable[[], str]]] = [
     ("rules", _rules), ("pci.ids", _kb("pci")), ("usb.ids", _kb("usb")),
-    ("cpu_arch", _cpu_arch), ("gpu_refs", _gpu_refs),
+    ("cpu_arch", _cpu_arch), ("gpu_refs", _gpu_refs), ("jedec", _jedec),
 ]
 
 

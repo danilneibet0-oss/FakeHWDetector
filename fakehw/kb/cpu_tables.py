@@ -5,7 +5,7 @@ a signature that is not in the table makes the dependent rule "could not verify"
 """
 
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 
 import yaml
@@ -34,6 +34,10 @@ class CpuArchEntry:
 @dataclass(frozen=True)
 class CpuTables:
     entries: tuple[CpuArchEntry, ...]
+    _index: dict[tuple[str, int, int], CpuArchEntry] = field(init=False, repr=False, compare=False)
+
+    def __post_init__(self) -> None:
+        object.__setattr__(self, "_index", {(e.vendor, e.family, e.model): e for e in self.entries})
 
     @classmethod
     def load(cls, path: Path | None = None) -> "CpuTables":
@@ -64,7 +68,4 @@ class CpuTables:
         return cls(tuple(entries))
 
     def lookup(self, vendor: str, family: int, model: int) -> CpuArchEntry | None:
-        for e in self.entries:
-            if (e.vendor, e.family, e.model) == (vendor, family, model):
-                return e
-        return None
+        return self._index.get((vendor, family, model))

@@ -1,0 +1,49 @@
+rule: gpu.arch_mismatch
+# Norm: NVML silicon architecture matches the claimed NVIDIA series and the reference architecture for the PCI ID.
+# Suspicious: e.g. a Kepler/Maxwell die flashed to claim GTX 1050 Ti (Pascal) or RTX 3060 (Ampere).
+cases:
+  - name: real RTX 3060 Ti reporting Ampere architecture
+    kind: negative
+    expect: not_fired
+    device:
+      class: gpu
+      source: fixture
+      raw_ids: {vendor_id: "10DE", device_id: "2486", nvml_arch: "ampere"}
+      strings: {dxgi_description: "NVIDIA GeForce RTX 3060 Ti", nvml_name: "NVIDIA GeForce RTX 3060 Ti"}
+      collected_at: "2024-01-01T00:00:00Z"
+  - name: spoofed Kepler die claiming to be a GTX 1050 Ti (Pascal)
+    kind: positive
+    expect: fired
+    device:
+      class: gpu
+      source: fixture
+      raw_ids: {vendor_id: "10DE", device_id: "1C82", nvml_arch: "kepler"}
+      strings: {dxgi_description: "NVIDIA GeForce GTX 1050 Ti"}
+      collected_at: "2024-01-01T00:00:00Z"
+  - name: unknown PCI device ID still caught when NVML arch contradicts claimed RTX 4060 series
+    kind: positive
+    expect: fired
+    device:
+      class: gpu
+      source: fixture
+      raw_ids: {vendor_id: "10DE", device_id: "FFFF", nvml_arch: "maxwell"}
+      strings: {dxgi_description: "NVIDIA GeForce RTX 4060"}
+      collected_at: "2024-01-01T00:00:00Z"
+  - name: GTX 1650 (Turing) matches claimed GTX 16-series even without reference lookup
+    kind: borderline
+    expect: not_fired
+    device:
+      class: gpu
+      source: fixture
+      raw_ids: {vendor_id: "10DE", device_id: "FFFF", nvml_arch: "turing"}
+      strings: {dxgi_description: "NVIDIA GeForce GTX 1650"}
+      collected_at: "2024-01-01T00:00:00Z"
+  - name: non-NVIDIA GPU without NVML architecture is unverified
+    kind: unverified
+    expect: unverified
+    device:
+      class: gpu
+      source: fixture
+      raw_ids: {vendor_id: "1002", device_id: "73BF"}
+      strings: {dxgi_description: "AMD Radeon RX 6800 XT"}
+      collected_at: "2024-01-01T00:00:00Z"

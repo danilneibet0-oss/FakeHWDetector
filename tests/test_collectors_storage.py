@@ -88,7 +88,54 @@ def test_parse_ata_identify_constructed():
 
 
 def test_parse_ata_identify_lba48():
-    assert io.parse_ata_identify(make_ata(sectors=5_000_000_000, lba48=True))["sectors"] == 5_000_000_000
+    info = io.parse_ata_identify(make_ata(sectors=5_000_000_000, lba48=True))
+    assert info["sectors"] == 5_000_000_000
+    assert info["logical_sector_size"] == 512
+    assert info["capacity_bytes"] == 5_000_000_000 * 512
+
+
+def test_parse_ata_identify_4kn_word_106():
+    buf = bytearray(make_ata(sectors=1000, lba48=True))
+    # word 106: bit 14=1 (valid), bit 12=1 (logical sector > 512 bytes) -> 0x5000
+    buf[2 * 106 : 2 * 106 + 2] = (0x5000).to_bytes(2, "little")
+    # words 117-118: 2048 16-bit words -> 4096 bytes per logical sector
+    buf[2 * 117 : 2 * 117 + 4] = (2048).to_bytes(4, "little")
+    info = io.parse_ata_identify(bytes(buf))
+    assert info["logical_sector_size"] == 4096
+    assert info["capacity_bytes"] == 1000 * 4096
+
+
+def test_ata_capacity_smart_and_bus_fallback():
+    from fakehw.collectors.storage import effective_bus
+
+    assert effective_bus({"BusType": "", "PNPDeviceID": "SCSI\\DISK&VEN_NVME&PROD_FOO\\1"}) == "NVMe"
+    assert effective_bus({"BusType": "Unknown", "InterfaceType": "IDE", "PNPDeviceID": "IDE\\DISKFOO\\1"}) == "SATA"
+    assert effective_bus({"BusType": "", "InterfaceType": "USB", "PNPDeviceID": "USBSTOR\\DISK\\1"}) == "USB"
+
+    es = copy.deepcopy(disks())
+    sata = next(e for e in es if e["BusType"] == "SATA")
+    sata["BusType"] = ""
+    sata["InterfaceType"] = "IDE"
+    sata["Size"] = 1_000_000_000
+    sata["SmartTemperature"] = 34
+    sata["SmartWear"] = 12
+    sata["SmartPowerOnHours"] = 420
+    sata["SmartReadErrorsUncorrected"] = 0
+
+    def ata_reader(entry):
+        if effective_bus(entry) == "SATA":
+            return {"source": "ata", **io.parse_ata_identify(make_ata(model=sata["Model"], sectors=1000, lba48=True))}
+        return reader(entry)
+
+    r = next(x for x in collect(es, rd=ata_reader) if x.raw_ids.get("disk_index") == str(sata["Index"]))
+    assert r.raw_ids["bus_type"] == "SATA"
+    assert r.raw_ids["identify_source"] == "ata"
+    assert r.raw_ids["ata_capacity_bytes"] == str(1000 * 512)
+    assert r.raw_ids["size_exceeds_ata_capacity"] == "true"
+    assert r.raw_ids["smart_temperature_c"] == "34"
+    assert r.raw_ids["smart_wear_pct"] == "12"
+    assert r.raw_ids["smart_power_on_hours"] == "420"
+    assert r.raw_ids["smart_read_errors_uncorrected"] == "0"
 
 
 def test_ata_identify_request_layout_matches_windows_abi():

@@ -20,7 +20,7 @@ Every rule must be documented below with a "norm / suspicious" table and have po
 - Fired rule contribution = `weight x confidence`. Device score = sum of contributions, capped at 1.0 (weighted sum, **not** the worst rule).
 - Levels: score < 0.25 `INFO`, 0.25-0.59 `SUSPICIOUS`, >= 0.6 `LIKELY_FAKE`. No fired rule: `INFO` if at least one rule could be evaluated, else `UNVERIFIED`.
 - A rule whose signals are unknown yields an `UNVERIFIED` finding - never a guess.
-- Virtualization (from the CPU record) lowers confidence of **all CPU and GPU rules**: `likely` (hypervisor bit set, vendor is not Hyper-V) x0.5; `ambiguous` (vendor "Microsoft Hv": a VM guest *or* a Windows host with VBS/Hyper-V, as on the developer machine) x0.8; `none`/`unknown` x1.0.
+- Virtualization (from the CPU record) lowers confidence of **all CPU and GPU rules**: `likely` (non-Hyper-V hypervisor, or Hyper-V guest VM where leaf `0x40000003` root privileges are absent) x0.5; `ambiguous` (vendor "Microsoft Hv" without leaf `0x40000003`) x0.8; `none` / `host` (Hyper-V root partition on a physical Windows host with VBS, leaf `0x40000003` `CreatePartitions`/`CpuManagement` set) / `unknown` x1.0.
 - Every finding text states the signals it rests on and the false-alarm disclaimer.
 
 ## Rules
@@ -48,19 +48,24 @@ Every rule must be documented below with a "norm / suspicious" table and have po
 ### cpu.brand_arch_mismatch (0.45, high)
 | Norm | Suspicious |
 |---|---|
-| brand matches a pattern allowed for the signature in `kb/data/cpu_arch.yaml` | signature is in the table, brand fits none of its patterns. Unknown if the signature is not in the table (currently only one entry) |
+| brand matches a pattern allowed for the signature in `kb/data/cpu_arch.yaml` | signature is in the table, brand fits none of its patterns. Unknown if the signature is not in the table |
 
 ### kb.entry_marked_counterfeit (0.65, medium)
 | Norm | Suspicious |
 |---|---|
-| usb.ids/pci.ids entry for the exact ID is not described as counterfeit | entry name contains the word "counterfeit" or "fake" (word match; "clone" is deliberately not matched). The same ID can also be used by genuine devices |
+| usb.ids/pci.ids vendor, device and subsystem entries for the ID are not described as counterfeit | entry name contains the word "counterfeit" or "fake" (word match; "clone" is deliberately not matched). The same ID can also be used by genuine devices |
+
+### usb.vendor_not_in_db (0.3, medium)
+| Norm | Suspicious |
+|---|---|
+| USB vendor ID listed in usb.ids | non-zero USB vendor ID not listed in usb.ids. Unknown when descriptor read failed (`VID_0000`) |
 
 Cases: `tests/fixtures/cases/<rule id>.yaml` (positive / negative / borderline / unverified); `tests/test_rule_cases.py` enforces that each rule has the first three.
 
 ### ram.jedec_parity_invalid (0.3, medium)
 | Norm | Suspicious |
 |---|---|
-| manufacturer code printed as 4 hex digits (JEDEC JEP106 bank byte + ID byte) has odd parity in both bytes, e.g. `802C` | a byte with even parity, e.g. `802D`, `0000`, `FFFF`. Unknown if the BIOS reports a name (like "Kingston") instead of a code |
+| manufacturer code printed as hex (`802C`, `0x802C`, `80AD000080AD`, ...) has odd parity in both bytes and a non-reserved 7-bit ID (`1..126`) | a byte with even parity (`802D`, `0000`, `FFFF`) or a reserved ID (`8080`, `80FF`). Unknown if the BIOS reports a name (like "Kingston") instead of a code |
 
 ### ram.part_number_placeholder (0.2, high)
 | Norm | Suspicious |
@@ -86,6 +91,11 @@ Cases: `tests/fixtures/cases/<rule id>.yaml` (positive / negative / borderline /
 | Norm | Suspicious |
 |---|---|
 | Windows size <= TNVMCAP (total NVM capacity from Identify) | Windows size > TNVMCAP. Unknown when the drive reports TNVMCAP = 0 |
+
+### storage.size_exceeds_ata_capacity (0.5, low)
+| Norm | Suspicious |
+|---|---|
+| Windows size <= ATA IDENTIFY capacity (`sectors * logical_sector_size`, decoding word 106 / words 117-118 for 4Kn drives) | Windows size > ATA IDENTIFY capacity. Unknown when ATA IDENTIFY was not read (needs administrator rights) |
 
 Serial numbers are never compared with Identify serials: Windows reports the namespace EUI-64 as an NVMe disk serial (verified on the developer machine), so the comparison would give false alarms.
 
@@ -122,4 +132,14 @@ Serial numbers are never compared with Identify serials: Windows reports the nam
 ### gpu.name_pci_ids_mismatch (0.45, medium)
 | Norm | Suspicious |
 |---|---|
-| DXGI/NVML adapter name contains (or is contained in) the bracketed marketing name pci.ids lists for the device ID, e.g. `GA104 [GeForce RTX 3060 Ti]` | the names are different products. Unknown if the device ID is not in pci.ids or no name is reported |
+| DXGI/NVML adapter name matches the marketing name pci.ids lists for the device ID (including tier qualifiers like `Ti`, `SUPER`, `XT`) | the names are different products or tiers. Unknown if the device ID is not in pci.ids or no name is reported |
+
+### gpu.name_dxgi_nvml_mismatch (0.45, low)
+| Norm | Suspicious |
+|---|---|
+| DXGI adapter name and NVML device name describe the same GPU | DXGI and NVML report different products or tiers. Unknown when only one API answers |
+
+### gpu.arch_mismatch (0.6, low)
+| Norm | Suspicious |
+|---|---|
+| NVML silicon architecture matches the claimed NVIDIA series and the reference architecture in `kb/data/gpu_refs.yaml` | NVML reports a different silicon generation (e.g. Kepler/Maxwell claiming GTX 10-series or RTX). Unknown without NVML |

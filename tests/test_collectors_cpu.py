@@ -100,6 +100,46 @@ def test_hypervisor_bit_only_from_leaf1_ecx_bit31():
     assert decode_leaves(leaves_with_eax(make_eax(family=6), ecx=(1 << 31) - 1)).hypervisor_present is False
 
 
+def test_hyperv_leaf_40000003_distinguishes_root_host_from_guest():
+    base = load_leaves("local_cpuid.json")
+    host = dict(base)
+    host["0x40000003:0"] = [0x3FFF, 0x00001001, 0, 0]  # CreatePartitions + CpuManagement
+    assert decode_leaves(host).hypervisor_root_partition is True
+
+    guest = dict(base)
+    guest["0x40000003:0"] = [0x2FFF, 0x00000000, 0, 0]  # no root partition privileges
+    assert decode_leaves(guest).hypervisor_root_partition is False
+
+    rec_host = CpuCollector(leaves_source=lambda: host, clock=CLOCK).collect()[0]
+    rec_guest = CpuCollector(leaves_source=lambda: guest, clock=CLOCK).collect()[0]
+    assert rec_host.raw_ids["hypervisor_root_partition"] == "true"
+    assert rec_guest.raw_ids["hypervisor_root_partition"] == "false"
+
+
+def test_capture_leaves_reads_hyperv_privileges_when_supported():
+    from fakehw.collectors.cpu import capture_leaves
+
+    seen = []
+
+    def fake_cpuid(leaf, sub=0):
+        seen.append(leaf)
+        if leaf == 0:
+            return (7, 0x756E6547, 0x6C65746E, 0x49656E69)
+        if leaf == 1:
+            return (0x000A0671, 0, 1 << 31, 0)
+        if leaf == 0x40000000:
+            return (0x4000000C, 0x7263694D, 0x666F736F, 0x76482074)
+        if leaf == 0x40000003:
+            return (0x3FFF, 0x002BB9FF, 0, 0)
+        if leaf == 0x80000000:
+            return (0x80000004, 0, 0, 0)
+        return (0, 0, 0, 0)
+
+    leaves = capture_leaves(fake_cpuid)
+    assert 0x40000003 in seen and "0x40000003:0" in leaves
+    assert decode_leaves(leaves).hypervisor_root_partition is True
+
+
 def test_missing_brand_leaves_gives_none_not_guess():
     info = decode_leaves(leaves_with_eax(make_eax(family=6)))
     assert info.brand is None

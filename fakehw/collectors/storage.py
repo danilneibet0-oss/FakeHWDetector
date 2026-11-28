@@ -18,20 +18,45 @@ from .powershell import PsQueryError, as_list, run_json
 SOURCE_NAME = "wmi:Win32_DiskDrive"
 
 _SCRIPT = r"""
-$pd = @{}
-try { Get-PhysicalDisk | ForEach-Object { $pd[[string]$_.DeviceId] = $_ } } catch {}
+$pd = @{}; $rc = @{}
+try {
+  Get-PhysicalDisk | ForEach-Object {
+    $id = [string]$_.DeviceId
+    $pd[$id] = $_
+    try { $rc[$id] = $_ | Get-StorageReliabilityCounter } catch {}
+  }
+} catch {}
 $r = @(Get-CimInstance Win32_DiskDrive | ForEach-Object {
-  $p = $pd[[string]$_.Index]
+  $id = [string]$_.Index
+  $p = $pd[$id]; $c = $rc[$id]
   [pscustomobject]@{
     Index = $_.Index; Model = $_.Model; SerialNumber = $_.SerialNumber; FirmwareRevision = $_.FirmwareRevision
     Size = $_.Size; InterfaceType = $_.InterfaceType; MediaType = $_.MediaType; PNPDeviceID = $_.PNPDeviceID
     BusType = [string]$p.BusType; PhysicalMediaType = [string]$p.MediaType; HealthStatus = [string]$p.HealthStatus
+    SmartTemperature = $c.Temperature; SmartWear = $c.Wear; SmartPowerOnHours = $c.PowerOnHours
+    SmartReadErrorsUncorrected = $c.ReadErrorsUncorrected; SmartWriteErrorsUncorrected = $c.WriteErrorsUncorrected
   } })
 ConvertTo-Json -InputObject $r -Compress -Depth 3
 """
 
 IdentifyReader = Callable[[dict], dict | None]
 PROBED_BUSES = ("NVMe", "SATA", "ATA")  # USB bridges, RAID and virtual disks are not probed
+
+
+def effective_bus(entry: dict) -> str:
+    """Resolve disk bus type: Get-PhysicalDisk BusType first, fallback to PNPDeviceID / InterfaceType."""
+    bus = str(entry.get("BusType") or "").strip()
+    if bus and bus.lower() != "unknown":
+        return bus
+    pnp = str(entry.get("PNPDeviceID") or "").upper()
+    iface = str(entry.get("InterfaceType") or "").upper()
+    if "NVME" in pnp:
+        return "NVMe"
+    if "USBSTOR" in pnp or iface == "USB":
+        return "USB"
+    if iface in ("IDE", "SATA", "ATA") or pnp.startswith("IDE\\"):
+        return "SATA"
+    return ""
 
 
 class WmiStorageSource:
@@ -44,7 +69,7 @@ class WmiStorageSource:
 
 def default_identify_reader(entry: dict) -> dict | None:
     """Read Identify data for NVMe and SATA drives; other buses (USB bridges, RAID) are not probed."""
-    index, bus = int(entry["Index"]), entry.get("BusType") or ""
+    index, bus = int(entry["Index"]), effective_bus(entry)
     if bus == "NVMe":
         return {"source": "nvme", **io.parse_nvme_identify(io.read_nvme_identify(index))}
     if bus in ("SATA", "ATA"):
@@ -88,11 +113,22 @@ class StorageCollector(Collector):
 
         if e.get("Index") is not None:
             raw["disk_index"] = str(e["Index"])
-        for key, name in (("BusType", "bus_type"), ("InterfaceType", "interface_type")):
-            if e.get(key):
-                raw[name] = str(e[key])
+        bus = effective_bus(e)
+        if bus:
+            raw["bus_type"] = bus
+        if e.get("InterfaceType"):
+            raw["interface_type"] = str(e["InterfaceType"])
         if e.get("Size") is not None:
             raw["size_bytes"] = str(e["Size"])
+        for key, name in (
+            ("SmartTemperature", "smart_temperature_c"),
+            ("SmartWear", "smart_wear_pct"),
+            ("SmartPowerOnHours", "smart_power_on_hours"),
+            ("SmartReadErrorsUncorrected", "smart_read_errors_uncorrected"),
+            ("SmartWriteErrorsUncorrected", "smart_write_errors_uncorrected"),
+        ):
+            if e.get(key) is not None:
+                raw[name] = str(e[key])
         for key, name in (("Model", "model"), ("FirmwareRevision", "firmware"), ("MediaType", "media_type"),
                           ("PhysicalMediaType", "physical_media_type"), ("HealthStatus", "health_status")):
             if e.get(key):
@@ -106,7 +142,7 @@ class StorageCollector(Collector):
 
         raw["identify_source"] = "none"
         try:
-            info = self.identify_reader(e) if e.get("BusType") in PROBED_BUSES else None
+            info = self.identify_reader(e) if bus in PROBED_BUSES else None
         except io.PrivilegeRequired:
             privilege = True
             errors.append("requires administrator rights: drive Identify data and SMART were not read")
@@ -126,6 +162,16 @@ class StorageCollector(Collector):
                 raw["nvme_tnvmcap_bytes"] = str(info["tnvmcap"])
                 if info["tnvmcap"] and e.get("Size") is not None:
                     raw["size_exceeds_nvme_capacity"] = "true" if int(e["Size"]) > info["tnvmcap"] else "false"
+            elif info["source"] == "ata":
+                cap = info.get("capacity_bytes")
+                if cap is None and info.get("sectors"):
+                    cap = int(info["sectors"]) * int(info.get("logical_sector_size", 512))
+                if info.get("logical_sector_size"):
+                    raw["ata_logical_sector_size"] = str(info["logical_sector_size"])
+                if cap:
+                    raw["ata_capacity_bytes"] = str(cap)
+                    if e.get("Size") is not None:
+                        raw["size_exceeds_ata_capacity"] = "true" if int(e["Size"]) > int(cap) else "false"
         # Note: Windows reports the namespace EUI-64 as an NVMe disk's serial, not the controller SN,
         # so serials are deliberately not compared with Identify data.
         return DeviceRecord(

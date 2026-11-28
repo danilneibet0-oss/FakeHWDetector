@@ -18,6 +18,14 @@ cases:
       source: fixture
       raw_ids: {manufacturer_code: "802D"}
       collected_at: "2024-01-01T00:00:00Z"
+  - name: reserved JEDEC ID byte 0x80 (odd parity but 7-bit ID is 0)
+    kind: positive
+    expect: fired
+    device:
+      class: ram
+      source: fixture
+      raw_ids: {manufacturer_code: "8080"}
+      collected_at: "2024-01-01T00:00:00Z"
   - name: lower-case hex of a well-formed code is still well-formed
     kind: borderline
     expect: not_fired

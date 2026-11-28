@@ -32,6 +32,12 @@ class CpuInfo:
     brand: str | None
     hypervisor_present: bool | None  # None = unknown
     hypervisor_vendor: str | None
+    hypervisor_root_partition: bool | None = None  # Hyper-V TLFS leaf 0x40000003: True=host, False=guest
+
+
+# Hyper-V TLFS HV_PARTITION_PRIVILEGE_MASK bits in CPUID 0x40000003 EBX (upper 32 bits):
+# bit 0 = CreatePartitions (bit 32), bit 12 = CpuManagement (bit 44). Set on root/host partition only.
+_HYPERV_ROOT_MASK = (1 << 0) | (1 << 12)
 
 
 def capture_leaves(fn: Callable[[int, int], tuple[int, int, int, int]] = cpuid) -> Leaves:
@@ -47,6 +53,8 @@ def capture_leaves(fn: Callable[[int, int], tuple[int, int, int, int]] = cpuid) 
         grab(7, 0)
     if leaves[leaf_key(1)][2] & (1 << 31):
         grab(0x40000000)  # only meaningful when the hypervisor bit is set
+        if leaves[leaf_key(0x40000000)][0] >= 0x40000003:
+            grab(0x40000003)  # Hyper-V partition privileges (root host vs guest VM)
     grab(0x80000000)
     max_ext = leaves[leaf_key(0x80000000)][0]
     for leaf in range(0x80000001, min(max_ext, 0x80000004) + 1):
@@ -82,11 +90,15 @@ def decode_leaves(leaves: Leaves) -> CpuInfo:
 
     hyper = bool(l1[2] & (1 << 31))
     hyper_vendor = None
+    hyper_root = None
     hv = leaves.get(leaf_key(0x40000000))
     if hyper and hv:
         hyper_vendor = _ascii([hv[1], hv[2], hv[3]]).strip("\x00 ") or None
+        hv3 = leaves.get(leaf_key(0x40000003))
+        if hyper_vendor == "Microsoft Hv" and hv3 and len(hv3) >= 2:
+            hyper_root = bool(hv3[1] & _HYPERV_ROOT_MASK)
 
-    return CpuInfo(vendor, disp_family, disp_model, stepping, eax, brand, hyper, hyper_vendor)
+    return CpuInfo(vendor, disp_family, disp_model, stepping, eax, brand, hyper, hyper_vendor, hyper_root)
 
 
 _REG_ID = re.compile(r"Family (\d+) Model (\d+) Stepping (\d+)")
@@ -139,6 +151,8 @@ class CpuCollector(Collector):
         }
         if info.signature is not None:
             raw["signature"] = f"{info.signature:08X}"
+        if info.hypervisor_root_partition is not None:
+            raw["hypervisor_root_partition"] = "true" if info.hypervisor_root_partition else "false"
         strings = {}
         for k, v in (("vendor", info.vendor), ("brand", info.brand), ("hypervisor_vendor", info.hypervisor_vendor)):
             if v:

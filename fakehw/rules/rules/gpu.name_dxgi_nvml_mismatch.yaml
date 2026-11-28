@@ -1,0 +1,12 @@
+id: gpu.name_dxgi_nvml_mismatch
+applies_to: [gpu]
+signals: [gpu_names_agree]
+condition: "not gpu_names_agree"
+weight: 0.45
+false_positive_risk: low
+explanation:
+  en: "The adapter name reported by Windows DXGI disagrees with the GPU name reported directly by NVML."
+  ru: "Имя видеоадаптера из Windows DXGI не совпадает с названием GPU, которое напрямую сообщает NVML."
+recommendation:
+  en: "Check for a modified driver INF or VBIOS name spoofing, and compare with GPU-Z."
+  ru: "Проверьте, не модифицирован ли INF-файл драйвера или имя в VBIOS, и сверьтесь с GPU-Z."

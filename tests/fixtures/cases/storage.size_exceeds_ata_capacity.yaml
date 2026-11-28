@@ -1,0 +1,52 @@
+rule: storage.size_exceeds_ata_capacity
+# Norm: Windows-reported disk size <= ATA IDENTIFY DEVICE capacity (sectors * logical sector size).
+# Suspicious: Windows reports a larger size than the drive's own ATA IDENTIFY capacity.
+cases:
+  - name: normal SATA drive whose Windows size does not exceed ATA IDENTIFY capacity
+    kind: negative
+    expect: not_fired
+    device:
+      class: storage
+      source: fixture
+      raw_ids:
+        bus_type: SATA
+        identify_source: ata
+        size_bytes: "500105249280"
+        ata_capacity_bytes: "500107862016"
+        size_exceeds_ata_capacity: "false"
+      collected_at: "2024-01-01T00:00:00Z"
+  - name: Windows size exceeds ATA IDENTIFY capacity
+    kind: positive
+    expect: fired
+    device:
+      class: storage
+      source: fixture
+      raw_ids:
+        bus_type: SATA
+        identify_source: ata
+        size_bytes: "2000000000000"
+        ata_capacity_bytes: "500107862016"
+        size_exceeds_ata_capacity: "true"
+      collected_at: "2024-01-01T00:00:00Z"
+  - name: Windows size equals ATA IDENTIFY capacity exactly
+    kind: borderline
+    expect: not_fired
+    device:
+      class: storage
+      source: fixture
+      raw_ids:
+        bus_type: SATA
+        identify_source: ata
+        size_bytes: "500107862016"
+        ata_capacity_bytes: "500107862016"
+        size_exceeds_ata_capacity: "false"
+      collected_at: "2024-01-01T00:00:00Z"
+  - name: SATA drive without admin rights (no ATA IDENTIFY read)
+    kind: unverified
+    expect: unverified
+    device:
+      class: storage
+      source: fixture
+      raw_ids: {bus_type: SATA, identify_source: none, size_bytes: "500105249280"}
+      privilege_needed: true
+      collected_at: "2024-01-01T00:00:00Z"

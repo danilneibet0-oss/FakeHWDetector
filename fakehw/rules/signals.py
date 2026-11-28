@@ -8,11 +8,20 @@ import re
 from typing import Any
 
 from ..collectors._placeholder import is_placeholder_text
+from ..kb.jedec import is_valid_jedec_code
 from ..models.device import DeviceRecord
 
 _COUNTERFEIT = re.compile(r"\b(counterfeit|fake)\b", re.I)
 _INTEL = re.compile(r"\bIntel\b")
 _AMD = re.compile(r"\bAMD\b")
+_NVIDIA_SERIES_ARCH = (
+    (re.compile(r"\bRTX\s*50\d{2}\b", re.I), "blackwell"),
+    (re.compile(r"\bRTX\s*40\d{2}\b", re.I), "ada"),
+    (re.compile(r"\bRTX\s*30\d{2}\b", re.I), "ampere"),
+    (re.compile(r"\b(?:RTX\s*20\d{2}|GTX\s*16\d{2})\b", re.I), "turing"),
+    (re.compile(r"\b(?:GTX|GT)\s*10\d{2}\b", re.I), "pascal"),
+    (re.compile(r"\bGTX\s*9\d{2}\b", re.I), "maxwell"),
+)
 _TRADEMARK = re.compile(r"\((?:r|tm|c)\)|[®™©]", re.I)
 _GPU_NOISE = re.compile(
     r"\b(?:lite\s+hash\s+rate|lhr|laptop\s+gpu|mobile|max[\s-]?q|rev\.?\s*[a-z0-9]+|series)\b", re.I
@@ -54,10 +63,6 @@ def compute_signals(device: DeviceRecord, ctx) -> dict[str, Any]:
     return {}
 
 
-def _odd_parity(byte: int) -> bool:
-    return bin(byte).count("1") % 2 == 1
-
-
 def _flag(raw: dict[str, str], key: str) -> bool | None:
     v = raw.get(key)
     return None if v is None else v == "true"
@@ -73,7 +78,8 @@ def _ram_signals(device: DeviceRecord, ctx) -> dict[str, Any]:
     code = device.raw_ids.get("manufacturer_code")
     if code and len(code) == 4:
         try:
-            sig["jedec_parity_ok"] = all(_odd_parity(b) for b in bytes.fromhex(code))
+            bytes.fromhex(code)
+            sig["jedec_parity_ok"] = is_valid_jedec_code(code)
         except ValueError:
             pass
     part = device.strings.get("part_number")
@@ -93,7 +99,7 @@ def _storage_signals(device: DeviceRecord, ctx) -> dict[str, Any]:
     vid = _hex(device.raw_ids, "nvme_vid")
     if vid is not None and ctx.pci is not None:
         sig["nvme_vid_known"] = ctx.pci.has_vendor(vid)
-    for key in ("identify_model_matches", "size_exceeds_nvme_capacity"):
+    for key in ("identify_model_matches", "size_exceeds_nvme_capacity", "size_exceeds_ata_capacity"):
         flag = _flag(device.raw_ids, key)
         if flag is not None:
             sig[key] = flag
@@ -105,13 +111,15 @@ def _pci_signals(device: DeviceRecord, ctx) -> dict[str, Any]:
     vid, did = _hex(device.raw_ids, "vendor_id"), _hex(device.raw_ids, "device_id")
     if db is None or vid is None or did is None:
         return {}
-    name = db.device_name(vid, did)
+    svid, sdid = _hex(device.raw_ids, "subsys_vendor_id"), _hex(device.raw_ids, "subsys_device_id")
+    names = [db.vendor_name(vid), db.device_name(vid, did)]
+    if svid is not None and sdid is not None and (svid, sdid) != (0, 0):
+        names.append(db.subsystem_name(vid, did, svid, sdid))
     sig: dict[str, Any] = {
         "vendor_known": db.has_vendor(vid),
         "device_known": db.has_device(vid, did),
-        "db_marks_counterfeit": bool(name and _COUNTERFEIT.search(name)),
+        "db_marks_counterfeit": any(bool(n and _COUNTERFEIT.search(n)) for n in names),
     }
-    svid, sdid = _hex(device.raw_ids, "subsys_vendor_id"), _hex(device.raw_ids, "subsys_device_id")
     if svid is not None and sdid is not None:
         present = (svid, sdid) != (0, 0)
         sig["subsys_present"] = present
@@ -123,13 +131,13 @@ def _pci_signals(device: DeviceRecord, ctx) -> dict[str, Any]:
 def _usb_signals(device: DeviceRecord, ctx) -> dict[str, Any]:
     db = ctx.usb
     vid, pid = _hex(device.raw_ids, "vendor_id"), _hex(device.raw_ids, "product_id")
-    if db is None or vid is None or pid is None:
+    if db is None or vid is None or pid is None or vid == 0:
         return {}
-    name = db.device_name(vid, pid)
+    names = (db.vendor_name(vid), db.device_name(vid, pid))
     return {
         "vendor_known": db.has_vendor(vid),
         "device_known": db.has_device(vid, pid),
-        "db_marks_counterfeit": bool(name and _COUNTERFEIT.search(name)),
+        "db_marks_counterfeit": any(bool(n and _COUNTERFEIT.search(n)) for n in names),
     }
 
 
@@ -180,12 +188,42 @@ def _gpu_signals(device: DeviceRecord, ctx) -> dict[str, Any]:
         if max_g is not None and max_w is not None:
             sig["pcie_exceeds_reference"] = max_g > ref.pcie_max_gen or max_w > ref.pcie_max_width
 
-    desc = device.strings.get("dxgi_description") or device.strings.get("nvml_name")
+    dxgi_name, nvml_name = device.strings.get("dxgi_description"), device.strings.get("nvml_name")
+    desc = dxgi_name or nvml_name
     if desc and ctx.pci is not None and vid is not None and did is not None:
         registered = ctx.pci.device_name(vid, did)
         if registered:
             sig["name_matches_pci_ids"] = _name_matches_registered(desc, registered)
+    if dxgi_name and nvml_name:
+        sig["gpu_names_agree"] = _gpu_names_match(dxgi_name, nvml_name)
+
+    nvml_arch = (raw.get("nvml_arch") or "").strip().lower()
+    if nvml_arch:
+        expected_arches: list[str] = []
+        if ref is not None and ref.arch:
+            expected_arches.append(ref.arch)
+        claimed_arch = _expected_nvidia_arch(desc or "")
+        if claimed_arch:
+            expected_arches.append(claimed_arch)
+        if expected_arches:
+            sig["arch_matches_claimed"] = all(exp == nvml_arch for exp in expected_arches)
     return sig
+
+
+def _expected_nvidia_arch(name: str) -> str | None:
+    for pattern, arch in _NVIDIA_SERIES_ARCH:
+        if pattern.search(name):
+            return arch
+    return None
+
+
+def _gpu_names_match(a: str, b: str) -> bool:
+    ta, tb = _gpu_tokens(a), _gpu_tokens(b)
+    if not ta or not tb:
+        return False
+    tiers_a = {t for t in ta if t in _GPU_TIER_QUALIFIERS}
+    tiers_b = {t for t in tb if t in _GPU_TIER_QUALIFIERS}
+    return tiers_a == tiers_b and _token_subsequence(ta, tb)
 
 
 def _gpu_tokens(text: str) -> list[str]:

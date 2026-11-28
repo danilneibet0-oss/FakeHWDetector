@@ -1,7 +1,9 @@
 """RAM collector: SMBIOS data as exposed by Win32_PhysicalMemory (no admin rights, no SPD access)."""
 
+import functools
 import re
 
+from ..kb.jedec import JedecTable, JedecTableError
 from ..models.device import DeviceClass, DeviceRecord
 from ._placeholder import serial_shape
 from ._util import Clock, failure_record, hash_serial, utcnow
@@ -17,7 +19,28 @@ $r = @(Get-CimInstance Win32_PhysicalMemory |
 ConvertTo-Json -InputObject $r -Compress -Depth 3
 """
 
-_HEX_CODE = re.compile(r"^[0-9A-Fa-f]{4}$")
+_HEX4 = re.compile(r"^(?:0[xX])?([0-9A-Fa-f]{2})[\s-]?([0-9A-Fa-f]{2})$")
+_HEX_PADDED = re.compile(r"^(?:0[xX])?([0-9A-Fa-f]{4})((?:00)+|(?:\1)|(?:00)+\1)$")
+
+
+def parse_jedec_code(manufacturer: str) -> str | None:
+    """Extract a 4-hex-digit JEDEC JEP106 code from SMBIOS Manufacturer formats like 802C, 0x802C, 80AD000080AD."""
+    s = manufacturer.strip()
+    m = _HEX4.match(s)
+    if m:
+        return (m.group(1) + m.group(2)).upper()
+    m = _HEX_PADDED.match(s)
+    if m:
+        return m.group(1).upper()
+    return None
+
+
+@functools.lru_cache(maxsize=1)
+def _jedec_table() -> JedecTable | None:
+    try:
+        return JedecTable.load()
+    except JedecTableError:
+        return None
 
 
 class WmiMemorySource:
@@ -50,8 +73,13 @@ class MemoryCollector(Collector):
         manufacturer = (e.get("Manufacturer") or "").strip()
         if manufacturer:
             strings["manufacturer"] = manufacturer
-            if _HEX_CODE.match(manufacturer):
-                raw["manufacturer_code"] = manufacturer.upper()  # JEDEC bank/ID bytes as printed by the BIOS
+            code = parse_jedec_code(manufacturer)
+            if code:
+                raw["manufacturer_code"] = code  # JEDEC bank/ID bytes as printed by the BIOS
+                table = _jedec_table()
+                entry = table.lookup_code(code) if table is not None else None
+                if entry is not None:
+                    strings["jedec_manufacturer"] = entry.name
         part = (e.get("PartNumber") or "").strip()
         if e.get("PartNumber") is not None:
             strings["part_number"] = part

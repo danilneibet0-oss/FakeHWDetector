@@ -1,0 +1,40 @@
+# JEDEC JEP106 common DRAM die & memory module manufacturer codes (partial, sourced).
+# bank = continuation count (0-based, low 7 bits of byte 0); id = manufacturer ID (low 7 bits of byte 1, 1..126).
+# Full 2-byte SMBIOS/SPD hex codes include odd parity in bit 7 of each byte (e.g. bank 0 + 0x2C = 802C).
+entries:
+  - bank: 0
+    id: 0x2C
+    name: Micron Technology
+    source: JEDEC JEP106 Bank 1 (0 continuations, ID 0x2C, SMBIOS/SPD 802C).
+  - bank: 0
+    id: 0x2D
+    name: SK Hynix
+    source: JEDEC JEP106 Bank 1 (0 continuations, ID 0x2D with odd parity -> 0xAD, SMBIOS/SPD 80AD).
+  - bank: 0
+    id: 0x4E
+    name: Samsung
+    source: JEDEC JEP106 Bank 1 (0 continuations, ID 0x4E with odd parity -> 0xCE, SMBIOS/SPD 80CE).
+  - bank: 1
+    id: 0x18
+    name: Kingston Technology
+    source: JEDEC JEP106 Bank 2 (1 continuation, ID 0x18 with odd parity -> 0x98, SMBIOS/SPD 0198).
+  - bank: 2
+    id: 0x1E
+    name: Corsair
+    source: JEDEC JEP106 Bank 3 (2 continuations, ID 0x1E with odd parity -> 0x9E, SMBIOS/SPD 029E).
+  - bank: 3
+    id: 0x0B
+    name: Nanya Technology
+    source: JEDEC JEP106 Bank 4 (3 continuations, ID 0x0B, SMBIOS/SPD 830B).
+  - bank: 4
+    id: 0x4B
+    name: ADATA Technology
+    source: JEDEC JEP106 Bank 5 (4 continuations, ID 0x4B with odd parity -> 0xCB, SMBIOS/SPD 04CB).
+  - bank: 4
+    id: 0x4D
+    name: G.Skill
+    source: JEDEC JEP106 Bank 5 (4 continuations, ID 0x4D with odd parity -> 0xCD, SMBIOS/SPD 04CD).
+  - bank: 4
+    id: 0x6F
+    name: Team Group
+    source: JEDEC JEP106 Bank 5 (4 continuations, ID 0x6F with odd parity -> 0xEF, SMBIOS/SPD 04EF).

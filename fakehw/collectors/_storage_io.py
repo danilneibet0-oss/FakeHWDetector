@@ -53,11 +53,21 @@ def parse_ata_identify(buf: bytes) -> dict:
     sectors = (
         word(100) | word(101) << 16 | word(102) << 32 | word(103) << 48 if lba48 else word(60) | word(61) << 16
     )
+    # T13 ACS / Linux ata_id_logical_sector_size: word 106 bit 15=0, bit 14=1, bit 12=1 -> words 117-118 in 16-bit words
+    w106 = word(106)
+    if (w106 & 0xD000) == 0x5000:
+        sector_size = ((word(118) << 16) | word(117)) * 2
+        if sector_size < 512:
+            sector_size = 512
+    else:
+        sector_size = 512
     return {
         "serial": _ata_string(buf[20:40]),        # words 10-19
         "firmware": _ata_string(buf[46:54]),      # words 23-26
         "model": _ata_string(buf[54:94]),         # words 27-46
-        "sectors": sectors,                       # logical sectors of 512 bytes (word 106 not decoded)
+        "sectors": sectors,
+        "logical_sector_size": sector_size,
+        "capacity_bytes": sectors * sector_size,
     }
 
 

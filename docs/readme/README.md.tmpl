@@ -12,10 +12,10 @@ how confident it is and what to do next.
 | Class | Sources | Examples of checks |
 |---|---|---|
 | CPU | raw CPUID (family/model/stepping, brand string, hypervisor flag) | brand names the other vendor; brand does not fit the signature |
-| GPU / PCI | Windows PnP data, DXGI, NVML | device or vendor ID missing from pci.ids; name differs from the ID; VRAM disagrees between APIs; invalid bus width; impossible PCIe link |
-| Memory | SMBIOS (`Win32_PhysicalMemory`), optional SPD plugin (off) | malformed JEDEC manufacturer code; placeholder part number or serial |
-| USB | Windows PnP data + usb.ids | the database itself marks the VID/PID as counterfeit |
-| Storage | `Win32_DiskDrive`, NVMe Identify, SATA IDENTIFY and SMART (need admin rights) | model differs from the drive's own data; reported size above the drive's capacity; unregistered NVMe vendor |
+| GPU / PCI | Windows PnP data, DXGI, NVML (incl. architecture & VBIOS) | device/vendor ID missing from pci.ids; name differs from ID or between DXGI and NVML; NVML silicon architecture mismatch; VRAM disagrees between APIs; invalid bus width; impossible PCIe link |
+| Memory | SMBIOS (`Win32_PhysicalMemory`), JEP106 table, optional SPD plugin (off) | malformed/reserved JEDEC manufacturer code; placeholder part number or serial |
+| USB | Windows PnP data + usb.ids | unregistered USB vendor ID; database itself marks the VID/PID as counterfeit |
+| Storage | `Win32_DiskDrive`, NVMe Identify, SATA IDENTIFY, SMART (`MSFT_StorageReliabilityCounter`) | model differs from the drive's own data; reported size above NVMe or ATA capacity; unregistered NVMe vendor |
 
 ${RULE_COUNT} rules ship with the tool. Each rule is a YAML file with a documented "normal / suspicious" table and test
 fixtures: see [docs/RULES.md](docs/RULES.md).
@@ -78,9 +78,8 @@ Treat every finding as a reason to look closer, not as proof. Common innocent ca
 
 - Windows only. Tested on one Windows 11 machine (Intel CPU, NVIDIA GPU, SATA + NVMe drives); other hardware, AMD/Intel
   GPUs and ARM are untested.
-- **Reference data is small.** The CPU signature table and the GPU reference table contain one entry each (sourced from
-  the developer's machine). For every other CPU or GPU the reference-based rules answer "could not verify".
-  No JEDEC manufacturer table is bundled; only the parity check of the code is done.
+- **Reference data is partial.** The CPU signature table covers common Intel (6th–15th Gen) and AMD (Zen 1–5) desktop/mobile CPUs, the GPU reference table covers popular/commonly counterfeited NVIDIA, AMD and Intel Arc models, and the JEDEC table covers major DRAM/module makers. Unlisted models answer "could not verify" rather than guessing.
+- **Virtualization:** Hyper-V root partitions (Windows hosts with VBS/WSL2) are distinguished from guest VMs via CPUID leaf `0x40000003` when available; non-Hyper-V hypervisors and Hyper-V guests lower CPU/GPU confidence.
 - Administrator rights are needed for SATA IDENTIFY and SMART; without them such drives are marked "needs administrator
   rights". The elevated code path is untested.
 - Reading SPD from memory modules would need a kernel driver; this tool does not use one. The SPD plugin is only an

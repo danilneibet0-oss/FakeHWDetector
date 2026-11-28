@@ -183,3 +183,22 @@ def test_report_with_assessments_is_deterministic(ctx):
     r1 = Report(generated_at=T, devices=[dev()], findings=f, assessments=a).to_json()
     r2 = Report(generated_at=T, devices=[dev()], findings=f, assessments=a).to_json()
     assert r1 == r2 and "assessments" in r1
+
+
+def test_counterfeit_signal_checks_vendor_and_subsystem_names():
+    from fakehw.kb.pci_ids import PciDevice, PciIds, PciVendor
+    from fakehw.kb.usb_ids import UsbIds, UsbVendor
+    from fakehw.rules.signals import compute_signals
+
+    pci = PciIds(vendors={
+        0x10DE: PciVendor("NVIDIA", devices={
+            0x2486: PciDevice("RTX 3060 Ti", subsystems={(0x9999, 0x0001): "Counterfeit Board"}),
+        }),
+    })
+    usb = UsbIds(vendors={0x1234: UsbVendor("Fake Vendor")})
+    c = EvalContext(pci=pci, usb=usb, cpu_tables=None)
+
+    gpu_rec = dev("gpu", vendor_id="10DE", device_id="2486", subsys_vendor_id="9999", subsys_device_id="0001")
+    usb_rec = dev("usb", vendor_id="1234", product_id="0001")
+    assert compute_signals(gpu_rec, c)["db_marks_counterfeit"] is True
+    assert compute_signals(usb_rec, c)["db_marks_counterfeit"] is True

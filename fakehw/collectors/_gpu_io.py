@@ -111,6 +111,20 @@ def _load_nvml():
     raise GpuProbeUnavailable("nvml.dll not found (no NVIDIA driver)")
 
 
+# nvmlDeviceArchitecture_t enum values from NVIDIA NVML header (nvml.h).
+NVML_ARCH_NAMES = {
+    2: "kepler",
+    3: "maxwell",
+    4: "pascal",
+    5: "volta",
+    6: "turing",
+    7: "ampere",
+    8: "ada",
+    9: "hopper",
+    10: "blackwell",
+}
+
+
 def _nvml_fn(lib, names: tuple[str, ...], argtypes: list, restype=ctypes.c_int):
     """Resolve the first available symbol in `names` and set its ctypes signature, or return None."""
     for name in names:
@@ -136,6 +150,8 @@ def _query_nvml(lib) -> list[dict]:
         raise GpuProbeUnavailable("nvml.dll is missing required symbols")
 
     name_fn = _nvml_fn(lib, ("nvmlDeviceGetName",), [ctypes.c_void_p, ctypes.c_char_p, ctypes.c_uint])
+    vbios_fn = _nvml_fn(lib, ("nvmlDeviceGetVbiosVersion",), [ctypes.c_void_p, ctypes.c_char_p, ctypes.c_uint])
+    arch_fn = _nvml_fn(lib, ("nvmlDeviceGetArchitecture",), [ctypes.c_void_p, ctypes.POINTER(ctypes.c_uint)])
     mem_fn = _nvml_fn(lib, ("nvmlDeviceGetMemoryInfo",), [ctypes.c_void_p, ctypes.POINTER(_Memory)])
     pci_fn = _nvml_fn(lib, ("nvmlDeviceGetPciInfo_v3", "nvmlDeviceGetPciInfo_v2"), [ctypes.c_void_p, ctypes.c_void_p])
     uint_fns = {
@@ -165,6 +181,16 @@ def _query_nvml(lib) -> list[dict]:
                 name = ctypes.create_string_buffer(96)
                 if name_fn(handle, name, 96) == 0:
                     info["name"] = name.value.decode("ascii", "replace")
+            if vbios_fn is not None:
+                vbios = ctypes.create_string_buffer(32)
+                if vbios_fn(handle, vbios, 32) == 0:
+                    val = vbios.value.decode("ascii", "replace").strip()
+                    if val:
+                        info["vbios_version"] = val
+            if arch_fn is not None:
+                arch = ctypes.c_uint()
+                if arch_fn(handle, ctypes.byref(arch)) == 0 and arch.value in NVML_ARCH_NAMES:
+                    info["architecture"] = NVML_ARCH_NAMES[arch.value]
             if mem_fn is not None:
                 mem = _Memory()
                 if mem_fn(handle, ctypes.byref(mem)) == 0:

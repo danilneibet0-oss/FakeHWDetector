@@ -1,0 +1,12 @@
+id: storage.size_exceeds_ata_capacity
+applies_to: [storage]
+signals: [size_exceeds_ata_capacity]
+condition: "size_exceeds_ata_capacity"
+weight: 0.5
+false_positive_risk: low
+explanation:
+  en: "The drive size reported by Windows is larger than the capacity derived from ATA IDENTIFY DEVICE (sectors and logical sector size)."
+  ru: "Размер накопителя, который сообщает Windows, больше ёмкости из данных ATA IDENTIFY DEVICE (секторов и размера логического сектора)."
+recommendation:
+  en: "Do not trust the advertised capacity before running a full write/read check (H2testw or f3)."
+  ru: "Не доверяйте заявленному объёму до полной проверки записью и чтением (H2testw или f3)."

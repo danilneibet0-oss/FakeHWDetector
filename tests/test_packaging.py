@@ -17,7 +17,7 @@ def test_module_entry_point_runs(capsys):
 def test_selftest_checks_bundled_resources(capsys):
     assert cli.main(["selftest"]) == 0
     out = capsys.readouterr().out
-    for item in ("rules", "pci.ids", "usb.ids", "cpu_arch", "gpu_refs"):
+    for item in ("rules", "pci.ids", "usb.ids", "cpu_arch", "gpu_refs", "jedec"):
         assert item in out
     assert "FAIL" not in out
 

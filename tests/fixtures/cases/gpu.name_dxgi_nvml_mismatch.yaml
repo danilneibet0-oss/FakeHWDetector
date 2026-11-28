@@ -1,0 +1,40 @@
+rule: gpu.name_dxgi_nvml_mismatch
+# Norm: DXGI adapter description and NVML device name refer to the same GPU model.
+# Suspicious: DXGI and NVML disagree on model or tier (e.g. modified INF or spoofed name).
+cases:
+  - name: real RTX 3060 Ti with identical DXGI and NVML names
+    kind: negative
+    expect: not_fired
+    device:
+      class: gpu
+      source: fixture
+      raw_ids: {vendor_id: "10DE", device_id: "2486"}
+      strings: {dxgi_description: "NVIDIA GeForce RTX 3060 Ti", nvml_name: "NVIDIA GeForce RTX 3060 Ti"}
+      collected_at: "2024-01-01T00:00:00Z"
+  - name: DXGI reports RTX 3060 Ti while NVML reports GTX 1050 Ti
+    kind: positive
+    expect: fired
+    device:
+      class: gpu
+      source: fixture
+      raw_ids: {vendor_id: "10DE", device_id: "2486"}
+      strings: {dxgi_description: "NVIDIA GeForce RTX 3060 Ti", nvml_name: "NVIDIA GeForce GTX 1050 Ti"}
+      collected_at: "2024-01-01T00:00:00Z"
+  - name: DXGI includes LHR suffix while NVML omits it (same card)
+    kind: borderline
+    expect: not_fired
+    device:
+      class: gpu
+      source: fixture
+      raw_ids: {vendor_id: "10DE", device_id: "2486"}
+      strings: {dxgi_description: "NVIDIA GeForce RTX 3060 Ti LHR", nvml_name: "GeForce RTX 3060 Ti"}
+      collected_at: "2024-01-01T00:00:00Z"
+  - name: only DXGI available (non-NVIDIA card) is unverified
+    kind: unverified
+    expect: unverified
+    device:
+      class: gpu
+      source: fixture
+      raw_ids: {vendor_id: "1002", device_id: "73BF"}
+      strings: {dxgi_description: "AMD Radeon RX 6800 XT"}
+      collected_at: "2024-01-01T00:00:00Z"

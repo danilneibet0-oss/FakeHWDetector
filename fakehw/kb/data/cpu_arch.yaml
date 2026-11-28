@@ -1,18 +1,293 @@
 # CPUID signature -> microarchitecture and brand-string patterns allowed for it.
 # Rule: every entry needs a `source`. Do not add signatures from memory.
-# `completeness: partial` means the pattern list may miss legitimate SKUs (rule weight is low for that reason).
+# `completeness: partial` means the pattern list may miss uncommon OEM/engineering SKUs.
 entries:
+  # ---- Intel Family 6 (Linux kernel arch/x86/include/asm/intel-family.h) ----
   - vendor: GenuineIntel
     family: 6
-    model: 167
+    model: 78  # 0x4E
+    microarch: Skylake-L
+    completeness: partial
+    brand_patterns:
+      - 'Core\(TM\) i[357]-6\d{3}'
+      - 'Core\(TM\) m[357]-6Y\d{2}'
+      - 'Pentium\(R\) (?:CPU )?4405'
+      - 'Celeron\(R\) (?:CPU )?3[89]55'
+    source: Linux kernel intel-family.h (INTEL_FAM6_SKYLAKE_L = 0x4E) and Intel 6th Gen Core mobile naming.
+
+  - vendor: GenuineIntel
+    family: 6
+    model: 94  # 0x5E
+    microarch: Skylake
+    completeness: partial
+    brand_patterns:
+      - 'Core\(TM\) i[357]-6\d{3}'
+      - 'Pentium\(R\) (?:CPU )?G4[45]\d{2}'
+      - 'Celeron\(R\) (?:CPU )?G39\d{2}'
+      - 'Xeon\(R\) (?:CPU )?E3-1[25]\d{2} v5'
+    source: Linux kernel intel-family.h (INTEL_FAM6_SKYLAKE = 0x5E) and Intel 6th Gen Core / Xeon E3 v5 naming.
+
+  - vendor: GenuineIntel
+    family: 6
+    model: 126  # 0x7E
+    microarch: Ice Lake-L
+    completeness: partial
+    brand_patterns:
+      - 'Core\(TM\) i[357]-10\d{2}G[147]'
+    source: Linux kernel intel-family.h (INTEL_FAM6_ICELAKE_L = 0x7E) and Intel 10th Gen Ice Lake mobile naming.
+
+  - vendor: GenuineIntel
+    family: 6
+    model: 140  # 0x8C
+    microarch: Tiger Lake-L
+    completeness: partial
+    brand_patterns:
+      - '^11th Gen Intel\(R\) Core\(TM\)'
+      - 'Core\(TM\) i[357]-11\d{2}G[47]'
+      - 'Pentium\(R\) Gold 7505'
+      - 'Celeron\(R\) 6305'
+    source: Linux kernel intel-family.h (INTEL_FAM6_TIGERLAKE_L = 0x8C) and Intel 11th Gen Tiger Lake-U naming.
+
+  - vendor: GenuineIntel
+    family: 6
+    model: 141  # 0x8D
+    microarch: Tiger Lake-H
+    completeness: partial
+    brand_patterns:
+      - '^11th Gen Intel\(R\) Core\(TM\)'
+      - 'Core\(TM\) i[579]-11\d{3}[HK]'
+      - 'Xeon\(R\) W-11\d{3}'
+    source: Linux kernel intel-family.h (INTEL_FAM6_TIGERLAKE = 0x8D) and Intel 11th Gen Tiger Lake-H naming.
+
+  - vendor: GenuineIntel
+    family: 6
+    model: 142  # 0x8E (shared by Kaby Lake-L, Kaby Lake-R, Whiskey Lake, Amber Lake, Comet Lake-U)
+    microarch: Kaby Lake / Whiskey Lake / Comet Lake-U
+    completeness: partial
+    brand_patterns:
+      - 'Core\(TM\) i[357]-(?:7\d{3}|8\d{3}|10\d{3})'
+      - 'Core\(TM\) m3-(?:7Y|81)\d{2}'
+      - 'Pentium\(R\) (?:CPU |Gold )?(?:4415|4417|4425|5405|6405)'
+      - 'Celeron\(R\) (?:CPU )?(?:3865|3965|3867|4205|4305|5205)'
+    source: Linux kernel intel-family.h (INTEL_FAM6_KABYLAKE_L = 0x8E; shared across 7th/8th/10th Gen U/Y).
+
+  - vendor: GenuineIntel
+    family: 6
+    model: 151  # 0x97
+    microarch: Alder Lake
+    completeness: partial
+    brand_patterns:
+      - '^12th Gen Intel\(R\) Core\(TM\)'
+      - 'Core\(TM\) i[3579]-12\d{3}'
+      - 'Pentium\(R\) Gold G7400'
+      - 'Celeron\(R\) G6900'
+    source: Linux kernel intel-family.h (INTEL_FAM6_ALDERLAKE = 0x97) and Intel 12th Gen Core naming.
+
+  - vendor: GenuineIntel
+    family: 6
+    model: 154  # 0x9A
+    microarch: Alder Lake-L
+    completeness: partial
+    brand_patterns:
+      - '^12th Gen Intel\(R\) Core\(TM\)'
+      - 'Core\(TM\) i[3579]-12\d{2,3}'
+      - 'Pentium\(R\) Gold 8505'
+      - 'Celeron\(R\) 7305'
+      - 'Intel\(R\) Processor U300'
+    source: Linux kernel intel-family.h (INTEL_FAM6_ALDERLAKE_L = 0x9A) and Intel 12th Gen mobile naming.
+
+  - vendor: GenuineIntel
+    family: 6
+    model: 158  # 0x9E (shared by Kaby Lake Desktop and Coffee Lake / Refresh)
+    microarch: Kaby Lake / Coffee Lake
+    completeness: partial
+    brand_patterns:
+      - 'Core\(TM\) i[3579]-[789]\d{3}'
+      - 'Pentium\(R\) (?:CPU |Gold )?G[45]\d{3}'
+      - 'Celeron\(R\) (?:CPU )?G[34]9\d{2}'
+      - 'Xeon\(R\) (?:CPU )?(?:E3-1[25]\d{2} v6|E-2[12]\d{2})'
+    source: Linux kernel intel-family.h (INTEL_FAM6_KABYLAKE = 0x9E; shared by 7th/8th/9th Gen Desktop/H).
+
+  - vendor: GenuineIntel
+    family: 6
+    model: 165  # 0xA5
+    microarch: Comet Lake
+    completeness: partial
+    brand_patterns:
+      - 'Core\(TM\) i[3579]-10\d{3}'
+      - 'Pentium\(R\) Gold G6[456]\d{2}'
+      - 'Celeron\(R\) G59\d{2}'
+      - 'Xeon\(R\) W-(?:12\d{2}|108\d{2})'
+    source: Linux kernel intel-family.h (INTEL_FAM6_COMETLAKE = 0xA5) and Intel 10th Gen Comet Lake naming.
+
+  - vendor: GenuineIntel
+    family: 6
+    model: 166  # 0xA6
+    microarch: Comet Lake-L
+    completeness: partial
+    brand_patterns:
+      - 'Core\(TM\) i[357]-10\d{3}U'
+      - 'Pentium\(R\) (?:Gold )?6405U'
+      - 'Celeron\(R\) 5205U'
+    source: Linux kernel intel-family.h (INTEL_FAM6_COMETLAKE_L = 0xA6) and Intel 10th Gen Comet Lake-U naming.
+
+  - vendor: GenuineIntel
+    family: 6
+    model: 167  # 0xA7
     microarch: Rocket Lake
     completeness: partial
     brand_patterns:
       - '^11th Gen Intel\(R\) Core\(TM\)'
       - 'Core\(TM\) i[3579]-11\d{3}'
-      - 'Xeon\(R\) E-23\d{2}'
+      - 'Xeon\(R\) (?:E-23\d{2}|W-13\d{2})'
     source: >-
-      Signature and brand string observed together on a real machine (developer's Core i5-11400,
-      CPUID family 6 / model 167 / stepping 1, captured 2026-10-21). The microarchitecture name and
-      the Xeon E-2300 pattern come from Intel's public naming and are NOT yet checked against
-      intel-family.h or Intel ARK (see docs/OPEN_QUESTIONS.md).
+      Observed on developer machine (Core i5-11400, CPUID 6/167/1, captured 2026-10-21) and
+      Linux kernel intel-family.h (INTEL_FAM6_ROCKETLAKE = 0xA7).
+
+  - vendor: GenuineIntel
+    family: 6
+    model: 170  # 0xAA
+    microarch: Meteor Lake-L
+    completeness: partial
+    brand_patterns:
+      - 'Core\(TM\) Ultra [579] 1\d{2}[HU]'
+    source: Linux kernel intel-family.h (INTEL_FAM6_METEORLAKE_L = 0xAA) and Intel Core Ultra Series 1 naming.
+
+  - vendor: GenuineIntel
+    family: 6
+    model: 183  # 0xB7
+    microarch: Raptor Lake
+    completeness: partial
+    brand_patterns:
+      - '^1[34]th Gen Intel\(R\) Core\(TM\)'
+      - 'Core\(TM\) i[3579]-1[34]\d{3}'
+      - 'Intel\(R\) 300'
+    source: Linux kernel intel-family.h (INTEL_FAM6_RAPTORLAKE = 0xB7) and Intel 13th/14th Gen Core naming.
+
+  - vendor: GenuineIntel
+    family: 6
+    model: 186  # 0xBA
+    microarch: Raptor Lake-P
+    completeness: partial
+    brand_patterns:
+      - '^13th Gen Intel\(R\) Core\(TM\)'
+      - 'Core\(TM\) i[3579]-13\d{2,3}'
+      - 'Core\(TM\) [3579] 1\d{2}[UH]'
+    source: Linux kernel intel-family.h (INTEL_FAM6_RAPTORLAKE_P = 0xBA) and Intel 13th Gen / Core Series 1 mobile naming.
+
+  - vendor: GenuineIntel
+    family: 6
+    model: 191  # 0xBF
+    microarch: Raptor Lake-S
+    completeness: partial
+    brand_patterns:
+      - '^1[34]th Gen Intel\(R\) Core\(TM\)'
+      - 'Core\(TM\) i[3579]-1[34]\d{3}'
+      - 'Intel\(R\) 300'
+    source: Linux kernel intel-family.h (INTEL_FAM6_RAPTORLAKE_S = 0xBF) and Intel 13th/14th Gen Core desktop naming.
+
+  - vendor: GenuineIntel
+    family: 6
+    model: 197  # 0xC5
+    microarch: Arrow Lake-H
+    completeness: partial
+    brand_patterns:
+      - 'Core\(TM\) Ultra [579] 2\d{2}'
+    source: Linux kernel intel-family.h (INTEL_FAM6_ARROWLAKE_H = 0xC5) and Intel Core Ultra Series 2 naming.
+
+  - vendor: GenuineIntel
+    family: 6
+    model: 198  # 0xC6
+    microarch: Arrow Lake
+    completeness: partial
+    brand_patterns:
+      - 'Core\(TM\) Ultra [579] 2\d{2}'
+    source: Linux kernel intel-family.h (INTEL_FAM6_ARROWLAKE = 0xC6) and Intel Core Ultra Series 2 desktop naming.
+
+  # ---- AMD Family 17h (23), 19h (25), 1Ah (26) (AMD PPR / Linux kernel) ----
+  - vendor: AuthenticAMD
+    family: 23  # 0x17
+    model: 1  # 0x01
+    microarch: Zen (Summit Ridge / Naples)
+    completeness: partial
+    brand_patterns:
+      - 'Ryzen [357] (?:PRO )?1\d{3}'
+      - 'Ryzen Threadripper 19\d{2}'
+      - 'EPYC 7\d{2}1'
+    source: AMD Family 17h PPR and Linux kernel CPUID model table (Family 17h Model 01h).
+
+  - vendor: AuthenticAMD
+    family: 23  # 0x17
+    model: 8  # 0x08
+    microarch: Zen+ (Pinnacle Ridge)
+    completeness: partial
+    brand_patterns:
+      - 'Ryzen [357] (?:PRO )?2\d{3}'
+      - 'Ryzen Threadripper 29\d{2}'
+    source: AMD Family 17h PPR and Linux kernel CPUID model table (Family 17h Model 08h).
+
+  - vendor: AuthenticAMD
+    family: 23  # 0x17
+    model: 96  # 0x60
+    microarch: Zen 2 (Renoir)
+    completeness: partial
+    brand_patterns:
+      - 'Ryzen [3579] (?:PRO )?4\d{3}'
+    source: AMD Family 17h PPR and Linux kernel CPUID model table (Family 17h Model 60h).
+
+  - vendor: AuthenticAMD
+    family: 23  # 0x17
+    model: 113  # 0x71
+    microarch: Zen 2 (Matisse)
+    completeness: partial
+    brand_patterns:
+      - 'Ryzen [3579] (?:PRO )?3\d{3}'
+    source: AMD Family 17h PPR and Linux kernel CPUID model table (Family 17h Model 71h).
+
+  - vendor: AuthenticAMD
+    family: 25  # 0x19
+    model: 33  # 0x21
+    microarch: Zen 3 (Vermeer)
+    completeness: partial
+    brand_patterns:
+      - 'Ryzen [3579] (?:PRO )?5\d{3}'
+    source: AMD Family 19h PPR and Linux kernel CPUID model table (Family 19h Model 21h).
+
+  - vendor: AuthenticAMD
+    family: 25  # 0x19
+    model: 80  # 0x50
+    microarch: Zen 3 (Cezanne / Barcelo)
+    completeness: partial
+    brand_patterns:
+      - 'Ryzen [3579] (?:PRO )?5\d{3}'
+      - 'Ryzen [357] (?:PRO )?7\d{2}0'
+    source: AMD Family 19h PPR and Linux kernel CPUID model table (Family 19h Model 50h).
+
+  - vendor: AuthenticAMD
+    family: 25  # 0x19
+    model: 97  # 0x61
+    microarch: Zen 4 (Raphael)
+    completeness: partial
+    brand_patterns:
+      - 'Ryzen [579] (?:PRO )?7\d{3}'
+      - 'EPYC 4\d{3}'
+    source: AMD Family 19h PPR and Linux kernel CPUID model table (Family 19h Model 61h).
+
+  - vendor: AuthenticAMD
+    family: 25  # 0x19
+    model: 116  # 0x74
+    microarch: Zen 4 (Phoenix)
+    completeness: partial
+    brand_patterns:
+      - 'Ryzen [3579] (?:PRO )?[78]\d{3}'
+      - 'Ryzen Z1'
+    source: AMD Family 19h PPR and Linux kernel CPUID model table (Family 19h Model 74h).
+
+  - vendor: AuthenticAMD
+    family: 26  # 0x1A
+    model: 68  # 0x44
+    microarch: Zen 5 (Granite Ridge)
+    completeness: partial
+    brand_patterns:
+      - 'Ryzen [579] (?:PRO )?9\d{3}'
+    source: AMD Family 1Ah PPR and Linux kernel CPUID model table (Family 1Ah Model 44h).

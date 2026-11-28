@@ -1,0 +1,12 @@
+id: gpu.arch_mismatch
+applies_to: [gpu]
+signals: [arch_matches_claimed]
+condition: "not arch_matches_claimed"
+weight: 0.6
+false_positive_risk: low
+explanation:
+  en: "The GPU silicon architecture reported by NVML does not match the claimed NVIDIA series or the reference architecture for its PCI device ID."
+  ru: "Архитектура чипа GPU, которую сообщает NVML, не совпадает с заявленной серией NVIDIA или эталонной архитектурой для этого PCI device ID."
+recommendation:
+  en: "An older silicon generation (such as Kepler or Maxwell) reporting as a GTX 10-series or RTX card is a strong sign of a flashed counterfeit GPU; verify the die marking with GPU-Z."
+  ru: "Старая архитектура чипа (например, Kepler или Maxwell), выдающая себя за GTX 10-й серии или RTX, — сильный признак перепрошитой подделки; сверьте маркировку чипа в GPU-Z."

@@ -102,11 +102,14 @@ class GpuCollector(Collector):
                 source += "+nvml"
                 for key, name in (("memory_total", "nvml_vram_total_bytes"), ("memory_bus_width", "mem_bus_width_bits"),
                                   ("pcie_gen_current", "pcie_gen_current"), ("pcie_gen_max", "pcie_gen_max"),
-                                  ("pcie_width_current", "pcie_width_current"), ("pcie_width_max", "pcie_width_max")):
+                                  ("pcie_width_current", "pcie_width_current"), ("pcie_width_max", "pcie_width_max"),
+                                  ("architecture", "nvml_arch")):
                     if key in n:
                         raw[name] = str(n[key])
                 if n.get("name"):
                     strings["nvml_name"] = n["name"]
+                if n.get("vbios_version"):
+                    strings["vbios_version"] = n["vbios_version"]
             errors = list(rec.errors) + ([note] if note else [])
             out.append(rec.model_copy(update={"raw_ids": raw, "strings": strings, "source": source, "errors": errors}))
         return out

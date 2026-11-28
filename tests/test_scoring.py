@@ -31,7 +31,7 @@ def test_two_weak_signals_outweigh_one_strong_alone():
 
 @pytest.mark.parametrize(
     "virt, factor",
-    [("none", 1.0), ("unknown", 1.0), ("ambiguous", 0.8), ("likely", 0.5)],
+    [("none", 1.0), ("host", 1.0), ("unknown", 1.0), ("ambiguous", 0.8), ("likely", 0.5)],
 )
 def test_virtualization_confidence(virt, factor):
     assert scoring.confidence_for("cpu", virt) == factor
@@ -44,17 +44,27 @@ def test_virtualization_does_not_touch_other_classes():
 
 
 @pytest.mark.parametrize(
-    "present, vendor, state",
-    [("false", None, "none"), ("true", "Microsoft Hv", "ambiguous"), ("true", "VMwareVMware", "likely"),
-     ("true", None, "likely"), ("unknown", None, "unknown")],
+    "present, vendor, root, state",
+    [
+        ("false", None, None, "none"),
+        ("true", "Microsoft Hv", None, "ambiguous"),
+        ("true", "Microsoft Hv", "true", "host"),
+        ("true", "Microsoft Hv", "false", "likely"),
+        ("true", "VMwareVMware", None, "likely"),
+        ("true", None, None, "likely"),
+        ("unknown", None, None, "unknown"),
+    ],
 )
-def test_virtualization_state_from_cpu_record(present, vendor, state):
+def test_virtualization_state_from_cpu_record(present, vendor, root, state):
     from datetime import datetime, timezone
 
     from fakehw.models.device import DeviceRecord
 
+    raw = {"hypervisor_present": present}
+    if root is not None:
+        raw["hypervisor_root_partition"] = root
     rec = DeviceRecord(
-        device_class="cpu", source="cpuid", raw_ids={"hypervisor_present": present},
+        device_class="cpu", source="cpuid", raw_ids=raw,
         strings={"hypervisor_vendor": vendor} if vendor else {}, collected_at=datetime(2024, 1, 1, tzinfo=timezone.utc),
     )
     assert scoring.virtualization_state([rec]) == state

@@ -126,6 +126,14 @@ def test_query_nvml_tolerates_missing_optional_symbols():
             buf.value = b"Old GPU"
             return 0
 
+        def nvmlDeviceGetVbiosVersion(self, _h, buf, _size):
+            buf.value = b"94.04.46.00.80"
+            return 0
+
+        def nvmlDeviceGetArchitecture(self, _h, out):
+            out._obj.value = 7  # NVML_DEVICE_ARCH_AMPERE
+            return 0
+
         def nvmlDeviceGetPciInfo_v2(self, _h, buf):
             raw = bytearray(256)
             raw[28:32] = (0x2486_10DE).to_bytes(4, "little")
@@ -136,7 +144,25 @@ def test_query_nvml_tolerates_missing_optional_symbols():
     lib = OldNvml()
     devs = _gpu_io._query_nvml(lib)
     assert lib.shutdown_called is True
-    assert devs == [{"name": "Old GPU", "pci_device_id": 0x2486_10DE, "pci_subsystem_id": 0}]
+    assert devs == [{
+        "name": "Old GPU",
+        "vbios_version": "94.04.46.00.80",
+        "architecture": "ampere",
+        "pci_device_id": 0x2486_10DE,
+        "pci_subsystem_id": 0,
+    }]
+
+
+def test_gpu_collector_propagates_nvml_arch_and_vbios():
+    def with_arch():
+        d, n = probe_data()
+        n[0]["architecture"] = "ampere"
+        n[0]["vbios_version"] = "94.04.46.00.80"
+        return d, n
+
+    r = collect(probe=with_arch)[0]
+    assert r.raw_ids["nvml_arch"] == "ampere"
+    assert r.strings["vbios_version"] == "94.04.46.00.80"
 
 
 def test_two_identical_gpus_consume_probe_entries_in_order():

@@ -1,0 +1,37 @@
+rule: usb.vendor_not_in_db
+# Norm: USB vendor ID is registered in usb.ids.
+# Suspicious: USB vendor ID is absent from usb.ids (uncertified/spoofed device or outdated database).
+cases:
+  - name: real Logitech USB device (046D) is listed in usb.ids
+    kind: negative
+    expect: not_fired
+    device:
+      class: usb
+      source: fixture
+      raw_ids: {vendor_id: "046D", product_id: "C08F"}
+      collected_at: "2024-01-01T00:00:00Z"
+  - name: unregistered USB vendor ID (BEEF) is not in usb.ids
+    kind: positive
+    expect: fired
+    device:
+      class: usb
+      source: fixture
+      raw_ids: {vendor_id: "BEEF", product_id: "0001"}
+      collected_at: "2024-01-01T00:00:00Z"
+  - name: registered vendor with an unlisted product ID does not trigger vendor_not_in_db
+    kind: borderline
+    expect: not_fired
+    device:
+      class: usb
+      source: fixture
+      raw_ids: {vendor_id: "046D", product_id: "FFFF"}
+      collected_at: "2024-01-01T00:00:00Z"
+  - name: failed USB descriptor read (VID 0000) is unverified, not treated as an unregistered VID
+    kind: unverified
+    expect: unverified
+    device:
+      class: usb
+      source: fixture
+      raw_ids: {vendor_id: "0000", product_id: "0002"}
+      errors: ["device descriptor request failed"]
+      collected_at: "2024-01-01T00:00:00Z"

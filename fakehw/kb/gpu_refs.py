@@ -4,7 +4,7 @@ The module holds no GPU data itself. A device ID missing from the table makes th
 "could not verify".
 """
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 
 import yaml
@@ -27,6 +27,7 @@ class GpuRefEntry:
     pcie_max_gen: int
     pcie_max_width: int
     source: str
+    arch: str | None = None
     completeness: str = "partial"
 
     def vram_matches(self, mib: float) -> bool:
@@ -36,6 +37,10 @@ class GpuRefEntry:
 @dataclass(frozen=True)
 class GpuRefs:
     entries: tuple[GpuRefEntry, ...]
+    _index: dict[tuple[int, int], GpuRefEntry] = field(init=False, repr=False, compare=False)
+
+    def __post_init__(self) -> None:
+        object.__setattr__(self, "_index", {(e.vendor, e.device): e for e in self.entries})
 
     @classmethod
     def load(cls, path: Path | None = None) -> "GpuRefs":
@@ -48,12 +53,14 @@ class GpuRefs:
         seen: set[tuple[int, int]] = set()
         for raw in (data or {}).get("entries", []):
             try:
+                arch = str(raw["arch"]).strip().lower() if raw.get("arch") else None
                 entry = GpuRefEntry(
                     vendor=int(raw["vendor"]), device=int(raw["device"]), name=str(raw.get("name", "")),
                     vram_mib=tuple(int(x) for x in raw["vram_mib"]),
                     bus_width_bits=tuple(int(x) for x in raw["bus_width_bits"]),
                     pcie_max_gen=int(raw["pcie_max_gen"]), pcie_max_width=int(raw["pcie_max_width"]),
-                    source=str(raw["source"]).strip(), completeness=str(raw.get("completeness", "partial")),
+                    source=str(raw["source"]).strip(), arch=arch,
+                    completeness=str(raw.get("completeness", "partial")),
                 )
             except (KeyError, TypeError, ValueError) as e:
                 raise GpuRefsError(f"{path.name}: invalid entry {raw!r}: {e}") from e
@@ -67,7 +74,4 @@ class GpuRefs:
         return cls(tuple(entries))
 
     def lookup(self, vendor: int, device: int) -> GpuRefEntry | None:
-        for e in self.entries:
-            if (e.vendor, e.device) == (vendor, device):
-                return e
-        return None
+        return self._index.get((vendor, device))

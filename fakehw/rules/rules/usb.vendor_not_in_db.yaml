@@ -1,0 +1,12 @@
+id: usb.vendor_not_in_db
+applies_to: [usb]
+signals: [vendor_known]
+condition: "not vendor_known"
+weight: 0.3
+false_positive_risk: medium
+explanation:
+  en: "The USB vendor ID is not listed in the usb.ids database."
+  ru: "USB vendor ID отсутствует в базе usb.ids."
+recommendation:
+  en: "Update usb.ids with `fakehw kb update` first; if still absent, an unregistered USB VID is common on uncertified or counterfeit controllers and flash drives."
+  ru: "Сначала обновите usb.ids командой `fakehw kb update`; если ID всё равно нет, незарегистрированный USB VID часто встречается у несертифицированных или поддельных контроллеров и флешек."

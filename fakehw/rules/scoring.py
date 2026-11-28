@@ -10,8 +10,9 @@ SUSPICIOUS_THRESHOLD = 0.25
 LIKELY_THRESHOLD = 0.6
 
 # Hypervisors can present arbitrary CPUID values, so CPU/GPU rules are trusted less in a VM.
-# "ambiguous": Hyper-V vendor string, which a Windows host with VBS/Hyper-V (root partition) also shows.
-VIRT_FACTORS = {"none": 1.0, "unknown": 1.0, "ambiguous": 0.8, "likely": 0.5}
+# "host": Hyper-V root partition (physical Windows host with VBS/Hyper-V; leaf 0x40000003 privileges set).
+# "ambiguous": Hyper-V vendor string without leaf 0x40000003 privilege info (could be host or guest).
+VIRT_FACTORS = {"none": 1.0, "host": 1.0, "unknown": 1.0, "ambiguous": 0.8, "likely": 0.5}
 VIRT_AFFECTED = {"cpu", "gpu"}
 HYPERV_VENDOR = "Microsoft Hv"
 
@@ -38,7 +39,7 @@ def confidence_for(device_class, virtualization: str) -> float:
 
 
 def virtualization_state(devices: list[DeviceRecord]) -> str:
-    """none | likely | ambiguous | unknown, from the first CPU record."""
+    """none | host | likely | ambiguous | unknown, from the first CPU record."""
     for d in devices:
         if d.device_class.value != "cpu":
             continue
@@ -46,6 +47,13 @@ def virtualization_state(devices: list[DeviceRecord]) -> str:
         if present == "false":
             return "none"
         if present == "true":
-            return "ambiguous" if d.strings.get("hypervisor_vendor") == HYPERV_VENDOR else "likely"
+            if d.strings.get("hypervisor_vendor") == HYPERV_VENDOR:
+                root = d.raw_ids.get("hypervisor_root_partition")
+                if root == "true":
+                    return "host"
+                if root == "false":
+                    return "likely"
+                return "ambiguous"
+            return "likely"
         return "unknown"
     return "unknown"
